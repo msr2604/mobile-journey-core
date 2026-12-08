@@ -1,0 +1,20 @@
+mobile-journey-core (Python package: mobile-journey-core, import name journey_core)
+Copyright 2026 Mayuresh Raut
+
+mobile-journey-core was created by Mayuresh Raut.
+Original source: https://github.com/msr2604/mobile-journey-core
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Under section 4(d) of that license, any redistribution of this work or of a work derived
+from it must carry a readable copy of the attribution notices in this NOTICE file. Please
+keep this file, and the credit above, in copies, forks and derived products.
+
+If you use mobile-journey-core in research or in a product, please cite it as described in
+CITATION.cff ("Cite this repository" on GitHub).
+
+It began as the shared parts of mobile-journeys
+(https://github.com/msr2604/mobile-journeys), by the same author.
+
+App names are the trademarks of their owners. mobile-journey-core is not affiliated with or
+endorsed by the makers of any app it is used on.

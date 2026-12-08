@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use mobile-journey-core, please cite it as below."
+title: "mobile-journey-core: the shared types and folder layout of the mobile-journeys tools"
+type: software
+authors:
+  - family-names: Raut
+    given-names: Mayuresh
+    orcid: "https://orcid.org/0009-0009-4209-4029"
+    website: "https://github.com/msr2604"
+version: 0.1.0
+date-released: 2026-12-08
+license: Apache-2.0
+repository-code: "https://github.com/msr2604/mobile-journey-core"
+abstract: >-
+  mobile-journey-core holds what the mobile-journeys tools share: screens as plain data,
+  Android and iOS platform profiles, a small model interface, the journey list, and one
+  folder layout that every tool reads and writes, so each can run on its own.
+keywords:
+  - mobile apps
+  - user journeys
+  - testing
+  - Android
+  - iOS

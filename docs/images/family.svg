@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14">
+  <title>The mobile-journeys family: mobile-journeys uses the finder, the screen graph, the walker and the accessibility lens; the finder, walker and lens all stand on mobile-journey-core</title>
+  <rect width="760" height="330" fill="#ffffff"/>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs>
+  <rect x="250" y="16" width="260" height="56" rx="10" fill="#eef4ff" stroke="#3b6fd8" stroke-width="2"/>
+  <text x="380" y="40" text-anchor="middle" font-weight="700">mobile-journeys</text>
+  <text x="380" y="60" text-anchor="middle" fill="#444">the full tool: CLI + live dashboard</text>
+  <g>
+    <rect x="16" y="130" width="168" height="62" rx="10" fill="#f3fbf1" stroke="#3c9a3c" stroke-width="2"/>
+    <text x="100" y="155" text-anchor="middle" font-weight="700">🔎 journey-finder</text>
+    <text x="100" y="175" text-anchor="middle" fill="#444">public pages → journeys</text>
+    <rect x="200" y="130" width="168" height="62" rx="10" fill="#fff8ec" stroke="#d08a1c" stroke-width="2"/>
+    <text x="284" y="155" text-anchor="middle" font-weight="700">🗺️ screen-graph</text>
+    <text x="284" y="175" text-anchor="middle" fill="#444">source → screens, paths</text>
+    <rect x="392" y="130" width="168" height="62" rx="10" fill="#f6f0ff" stroke="#7b4bd1" stroke-width="2"/>
+    <text x="476" y="155" text-anchor="middle" font-weight="700">🚶 journey-walker</text>
+    <text x="476" y="175" text-anchor="middle" fill="#444">journeys → walked steps</text>
+    <rect x="576" y="130" width="168" height="62" rx="10" fill="#fff0f3" stroke="#c8385a" stroke-width="2"/>
+    <text x="660" y="155" text-anchor="middle" font-weight="700">♿ a11y-lens</text>
+    <text x="660" y="175" text-anchor="middle" fill="#444">steps → findings</text>
+  </g>
+  <g stroke="#555" stroke-width="1.6" fill="none" marker-end="url(#a)">
+    <path d="M330,72 L110,128"/><path d="M360,72 L288,128"/><path d="M400,72 L472,128"/><path d="M430,72 L650,128"/>
+    <path d="M100,192 L330,256"/><path d="M476,192 L390,256"/><path d="M660,192 L430,256"/>
+  </g>
+  <rect x="200" y="258" width="360" height="58" rx="10" fill="#f4f4f4" stroke="#333" stroke-width="2"/>
+  <text x="380" y="282" text-anchor="middle" font-weight="700">🧩 mobile-journey-core</text>
+  <text x="380" y="302" text-anchor="middle" fill="#444">screens · journeys · platforms · model · one folder layout</text>
+  <text x="284" y="222" text-anchor="middle" fill="#777" font-size="12">(standard library only)</text>
+</svg>

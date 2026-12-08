@@ -1,0 +1,97 @@
+# mobile-journey-core
+
+[![ci](https://github.com/msr2604/mobile-journey-core/actions/workflows/ci.yml/badge.svg)](https://github.com/msr2604/mobile-journey-core/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/msr2604/mobile-journey-core/blob/main/LICENSE)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://github.com/msr2604/mobile-journey-core/blob/main/CONTRIBUTING.md)
+
+**The shared language of the mobile-journeys tools. 🧩 What a screen is, what a journey
+is, how to ask a model, and where everything is kept on disk.**
+
+You rarely install this on its own. It is the small, boring, dependable piece that lets
+the finder, the walker and the accessibility lens each run alone and still hand their
+work to one another. Standard library only.
+
+![The family: mobile-journeys uses the journey finder, the screen graph, the journey walker and the accessibility lens; the finder, the walker and the lens all stand on mobile-journey-core](https://raw.githubusercontent.com/msr2604/mobile-journey-core/main/docs/images/family.svg)
+
+## The family
+
+| Package | Takes in | Gives back |
+|---|---|---|
+| 🔎 [mobile-journey-finder](https://github.com/msr2604/mobile-journey-finder) | an app (`app.toml`) | a journey list (`book.json`) |
+| 🗺️ [mobile-screen-graph](https://github.com/msr2604/mobile-screen-graph) | the app's source code | screens and paths |
+| 🚶 [mobile-journey-walker](https://github.com/msr2604/mobile-journey-walker) | a journey list | walked steps and screenshots (`runs/<run>/`) |
+| ♿ [mobile-a11y-lens](https://github.com/msr2604/mobile-a11y-lens) | a screenshot or a walked journey | accessibility findings |
+| 🧭 [mobile-journeys](https://github.com/msr2604/mobile-journeys) | an app name | all of the above, plus a live dashboard |
+
+They all read and write **one folder layout**, so the output of one is the input of the
+next. That folder is the standard input:
+
+```text
+<app>/<platform>/
+├── book.json          the journey list            (finder writes, walker updates)
+├── events.jsonl       every change to the list, in order
+├── research/          the model's raw replies, for checking later
+└── runs/<run>/        one walk                     (walker writes, lens reads)
+    ├── run.json       what the walk was
+    ├── steps.jsonl    one line per step: the screen, the move, the result
+    └── shots/         a screenshot per step
+```
+
+## What is inside
+
+| Part | What it holds |
+|---|---|
+| [`screen`](src/journey_core/screen.py) | `Element` and `Observation`: one screen, as plain data |
+| [`platform/`](src/journey_core/platform/README.md) | what differs from Android to iOS: system packages, kinds of control |
+| [`llm/`](src/journey_core/llm/README.md) | a model behind one tiny interface: a request in, an answer matching a JSON schema out |
+| [`book/`](src/journey_core/book/README.md) | the journey list: journeys, the changes made to them, and its file |
+| [`workspace`](src/journey_core/workspace.py) | the folder layout above, in one place |
+| [`record`](src/journey_core/record.py) | the step log of one walk: written by the walker, read by everyone else |
+| [`catalog`](src/journey_core/catalog.py) | what an app is: ids, store packages, source repositories (`[[app]]` TOML) |
+| [`imaging`](src/journey_core/imaging.py), [`stopping`](src/journey_core/stopping.py), [`errors`](src/journey_core/errors.py) | picture shrinking, "stop when nothing new turns up", one error tree |
+| [`testing`](src/journey_core/testing.py) | stand-ins for tests: a scripted model, a hand-moved clock, a pretend phone |
+
+The rules between the parts are checked by a test, so they cannot quietly drift:
+[`tests/test_architecture.py`](tests/test_architecture.py).
+
+## Use it from Python
+
+```python
+from pathlib import Path
+
+from journey_core.book import read_book
+from journey_core.workspace import AppSpace
+
+space = AppSpace(Path("wikipedia/android"))
+book = read_book(space)                      # None when there is no list yet
+for journey in (book or {}).get("journeys", []):
+    print(journey["name"], "-", journey["status"])
+```
+
+Asking a model (it uses your Claude Code login; no API key):
+
+```python
+from journey_core.llm import ClaudeCodeLLM, Request, ask_with_retry
+
+llm = ClaudeCodeLLM("claude-opus-5-5", "medium")
+reply = ask_with_retry(llm, Request(
+    system="You name colours.",
+    prompt="What colour is a ripe banana?",
+    schema={"type": "object", "required": ["colour"], "additionalProperties": False,
+            "properties": {"colour": {"type": "string"}}}))
+print(reply.data["colour"])
+```
+
+## Install
+
+```bash
+pip install mobile-journey-core
+```
+
+Optional: `pip install "mobile-journey-core[api]"` to call the model through the Anthropic
+API instead of a Claude plan.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under Apache-2.0; see [NOTICE](NOTICE).
+Made by Mayuresh Raut.
