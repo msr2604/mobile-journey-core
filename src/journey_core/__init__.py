@@ -5,4 +5,4 @@ disk. The finder, the walker and the accessibility lens all speak it, so each ca
 its own and still hand its work to the next.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"

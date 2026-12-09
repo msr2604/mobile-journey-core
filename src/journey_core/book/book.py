@@ -40,6 +40,8 @@ from journey_core.errors import ConfigError
 
 # the fields that say what a journey is and whether it is in scope
 NOTE_MAX = 300               # characters of a stop note that are kept
+SCHEMA = 1                   # the version of book.json's layout
+DEFAULT_IMPORTANCE = 0.3     # a new journey that says nothing (or 0) about how much it matters
 DESCRIBES = frozenset({"name", "goal", "entry_point", "steps", "done_when", "needs_first",
                        "conditions", "needs_account"})
 # a reason that is about accounts or signing in ("can be done without an account")
@@ -54,13 +56,15 @@ def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-def check_ids(listed: Iterable[str], wanted: Iterable[str], app_id: str) -> None:
+def check_ids(listed: Iterable[str], wanted: Iterable[str], app_id: str,
+              hint: str = "") -> None:
     """Every id in `wanted` is one of `listed`; otherwise say which are not, and where the
-    ids are shown. Every command that takes `--journey` checks the same way."""
+    ids are shown: `hint`, or the app's journey list. Every tool that takes journey ids
+    checks the same way."""
     unknown = sorted(set(wanted) - set(listed))
     if unknown:
-        raise ConfigError(f"unknown journeys: {', '.join(unknown)}. `journey status {app_id}` "
-                          "shows each journey's id")
+        where = hint or f"the journey list of {app_id} (book.json) shows each journey's id"
+        raise ConfigError(f"unknown journeys: {', '.join(unknown)}. {where}")
 
 
 class Book:
@@ -95,7 +99,8 @@ class Book:
         return self._seq
 
     def get(self, journey_id: str) -> Journey | None:
-        return self._journeys.get(journey_id)
+        with self._lock:
+            return self._journeys.get(journey_id)
 
     def next_to_walk(self, only: Collection[str] = ()) -> Journey | None:
         """The most important journey not yet walked; `only`: among these ids alone."""
@@ -244,7 +249,7 @@ class Book:
     def reset_walks(self, actor: str, everything: bool = False,
                     only: Collection[str] = ()) -> int:
         """Put journeys back in the queue: those a run did not get to the end of (left
-        mid-walk by a run that died, interrupted by `journey stop` or by failures, or whose
+        mid-walk by a run that died, stopped by a person or by failures, or whose
         second look could not be made), or (`everything`) every journey that was walked
         before; `only`: of these ids alone. Returns how many."""
         again = {Status.WALKING} | ({Status.COMPLETED, Status.UNVERIFIED, Status.PARTIAL,
@@ -276,7 +281,7 @@ class Book:
             done_when=op.done_when, seen_by=(sighting,) if sighting else (),
             needs_first=op.needs_first, entry_point=op.entry_point,
             conditions=op.conditions,
-            importance=op.importance if op.importance is not None else 0.3,
+            importance=op.importance or DEFAULT_IMPORTANCE,   # 0 is blank, as in _update
             origin=origin, needs_account=account,
             status=Status.OUT_OF_SCOPE if account else Status.PROPOSED,
             evidence=op.evidence[:MAX_EVIDENCE],
@@ -376,7 +381,7 @@ class Book:
     def to_dict(self) -> dict[str, Any]:
         with self._lock:
             return {
-                "schema": 1, "app": self.app_id, "platform": self.platform,
+                "schema": SCHEMA, "app": self.app_id, "platform": self.platform,
                 "phase": self.phase, "phase_detail": self.phase_detail,
                 "seq": self._seq, "updated_at": self._stamp(), "counts": self.counts(),
                 "journeys": [j.to_dict() for j in self.journeys + self.removed],
@@ -385,15 +390,42 @@ class Book:
     @classmethod
     def from_dict(cls, raw: dict[str, Any], clock: Clock = utc_now,
                   sink: Sink | None = None) -> "Book":
-        return cls(raw["app"], raw["platform"],
-                   [Journey.from_dict(j) for j in raw.get("journeys", ())],
-                   seq=int(raw.get("seq", 0)), phase=raw.get("phase", ""),
-                   phase_detail=raw.get("phase_detail", ""), clock=clock, sink=sink)
+        """A saved journey list. One that is damaged, edited by hand into something else,
+        or written by a newer version is a ConfigError that says what is wrong."""
+        schema = raw.get("schema", SCHEMA)
+        if schema != SCHEMA:
+            raise ConfigError(f"this journey list has schema {schema!r}; this version reads "
+                              f"schema {SCHEMA}: update mobile-journey-core")
+        for field in ("app", "platform"):
+            if not isinstance(raw.get(field), str) or not raw[field]:
+                raise ConfigError(f"this journey list has no {field!r}: fix it, or move it "
+                                  "away to start a new list")
+        journeys = raw.get("journeys", [])
+        if not isinstance(journeys, list):
+            raise ConfigError("this journey list's 'journeys' must be a list")
+        read = []
+        for n, item in enumerate(journeys, 1):
+            try:
+                if not isinstance(item, dict):
+                    raise TypeError("not an object")
+                read.append(Journey.from_dict(item))
+            except (KeyError, ValueError, TypeError) as err:
+                name = item.get("id", f"number {n}") if isinstance(item, dict) else f"number {n}"
+                what = f"no {err}" if isinstance(err, KeyError) else str(err)
+                raise ConfigError(f"journey {name} in this list cannot be read ({what}): fix "
+                                  "it, or move the list away to start a new one") from err
+        try:
+            seq = int(raw.get("seq", 0))
+        except (TypeError, ValueError) as err:
+            raise ConfigError(f"this journey list's 'seq' is not a number: {err}") from err
+        return cls(raw["app"], raw["platform"], read, seq=seq,
+                   phase=str(raw.get("phase", "")),
+                   phase_detail=str(raw.get("phase_detail", "")), clock=clock, sink=sink)
 
 
 def not_finished(j: Journey) -> bool:
-    """A walk the run did not get to the end of: interrupted (`journey stop`, or the model
-    or the phone failing again and again), or said to be completed with no second look
+    """A walk the run did not get to the end of: interrupted (stopped by a person, or the
+    model or the phone failing again and again), or said to be completed with no second look
     made (the plan's limit, an error). Run again, it is walked again."""
     return ((j.status is Status.PARTIAL and j.stopped_by == Stopped.INTERRUPTED)
             or (j.status is Status.UNVERIFIED and j.check.startswith(NO_SECOND_LOOK)))

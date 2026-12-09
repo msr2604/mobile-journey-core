@@ -21,10 +21,10 @@ ALLOWED: dict[str, set[str]] = {
     "screen": set(),
     "imaging": set(),
     "stopping": set(),
-    "platform": {"screen"},
+    "platform": {"errors", "screen"},
     "llm": {"errors", "imaging"},
     "catalog": {"errors"},
-    "workspace": {"catalog"},
+    "workspace": {"catalog", "errors"},
     "book": {"errors", "workspace"},
     "record": {"book", "imaging", "screen", "workspace"},
     "testing": {"errors", "llm", "screen"},
@@ -106,8 +106,8 @@ STARTS_PROGRAMS = ("subprocess", "pty", "multiprocessing", "asyncio")
 
 
 def test_only_the_model_adapter_and_the_picture_shrinker_start_other_programs() -> None:
-    """`claude` (the model on a plan) and ImageMagick (when Pillow is missing) are the only
-    programs this package ever starts."""
+    """`claude` (the model on a plan) and macOS's `sips` (when Pillow is missing) are the
+    only programs this package ever starts."""
     starters = set()
     for path in ROOT.rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))

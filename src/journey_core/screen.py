@@ -1,9 +1,9 @@
 """What is on a phone's screen, as plain data: the elements a screen reader gets, and one
 look at the phone (`Observation`).
 
-This module depends on nothing else in journey, on purpose. The guard (journey.safety),
-the explorer and every device adapter speak in these types, so any of them can be taken
-out of journey with this one file and nothing more.
+This module depends on nothing else, on purpose. The walker's guard and explorer, every
+device adapter and the accessibility checks speak in these types, so each of them needs
+this one file and nothing more.
 
 It says nothing of one platform: how an id the app gave its own control is written, which
 classes scroll, which packages are the system's are in the platform profiles
@@ -228,7 +228,8 @@ def texts_of(elements: tuple[Element, ...] | list[Element], spoken: bool = True)
 
 
 def structure(elements: list[Element] | tuple[Element, ...]) -> str:
-    """What kind of screen this is: the same as `kind_of`, by the name the explorer uses."""
+    """Another name for `kind_of`, kept so code written for 0.1.0 keeps working. New code
+    should call `kind_of`."""
     return kind_of(elements)
 
 

@@ -15,6 +15,7 @@ from journey_core.errors import ConfigError, LLMError, PlanLimitError
 from journey_core.llm import ClaudeCodeLLM, Request, ask_with_retry, search_guard
 from journey_core.llm.claude_code import GUARD, clean_env
 from journey_core.llm.images import for_model
+from journey_core.llm.port import RETRY_WAIT_S
 from journey_core.testing import PNG
 
 SCHEMA = {"type": "object", "properties": {"answer": {"type": "string"}}}
@@ -348,13 +349,55 @@ def test_unusable_answers_raise_a_model_error(output: Any) -> None:
     assert not isinstance(caught.value, PlanLimitError)
 
 
-def test_a_failed_call_is_retried_but_a_plan_limit_is_not() -> None:
+def test_a_failed_call_is_retried_after_a_wait_but_a_plan_limit_is_not() -> None:
+    waits: list[float] = []
     runner = Runner("garbage", result({"answer": "second try"}))
-    assert ask_with_retry(llm(runner), Request("s", "p", SCHEMA)).data == {"answer": "second try"}
+    reply = ask_with_retry(llm(runner), Request("s", "p", SCHEMA), sleep=waits.append)
+    assert reply.data == {"answer": "second try"}
+    assert waits == [RETRY_WAIT_S]
     limited = Runner(("", 1, "usage limit reached"), result({"answer": "never asked"}))
     with pytest.raises(PlanLimitError):
-        ask_with_retry(llm(limited), Request("s", "p", SCHEMA))
+        ask_with_retry(llm(limited), Request("s", "p", SCHEMA), sleep=waits.append)
     assert len(limited.results) == 1
+    assert waits == [RETRY_WAIT_S]                 # no wait before a call never made
+
+
+def test_each_wait_is_twice_the_one_before() -> None:
+    waits: list[float] = []
+    runner = Runner("garbage", "garbage", "garbage")
+    with pytest.raises(LLMError):
+        ask_with_retry(llm(runner), Request("s", "p", SCHEMA), tries=3, wait=1.0,
+                       sleep=waits.append)
+    assert waits == [1.0, 2.0]
+
+
+def test_a_model_that_names_no_wait_is_retried_at_once() -> None:
+    class Fake:
+        calls = 0
+
+        def ask(self, request: Request) -> Any:
+            Fake.calls += 1
+            raise LLMError("no")
+    waits: list[float] = []
+    with pytest.raises(LLMError):
+        ask_with_retry(Fake(), Request("s", "p", SCHEMA), sleep=waits.append)
+    assert Fake.calls == 2
+    assert waits == []
+
+
+def test_the_clean_environment_keeps_the_config_folder_and_plain_names(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    for name, value in {"CLAUDE_CONFIG_DIR": "/cfg", "CLAUDE_CODE_USE_BEDROCK": "1",
+                        "ANTHROPIC_API_KEY": "x", "GITHUB_TOKEN": "x", "GH_PAT": "x",
+                        "AWS_SECRET_ACCESS_KEY": "x", "MY_APIKEY": "x", "DB_PASSWORD": "x",
+                        "MONKEY_BUSINESS": "kept", "TOKENIZERS_PARALLELISM": "kept",
+                        "KEYCHAIN_PATH": "kept"}.items():
+        monkeypatch.setenv(name, value)
+    env = clean_env()
+    assert env["CLAUDE_CONFIG_DIR"] == "/cfg"
+    assert {"MONKEY_BUSINESS", "TOKENIZERS_PARALLELISM", "KEYCHAIN_PATH"} <= env.keys()
+    assert not {"CLAUDE_CODE_USE_BEDROCK", "ANTHROPIC_API_KEY", "GITHUB_TOKEN", "GH_PAT",
+                "AWS_SECRET_ACCESS_KEY", "MY_APIKEY", "DB_PASSWORD"} & env.keys()
 
 
 def big_png(width: int = 1080, height: int = 2400) -> bytes:

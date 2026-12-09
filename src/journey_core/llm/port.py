@@ -4,6 +4,8 @@ Research and exploration depend on this small interface only, so tests script th
 and another provider can be added without touching them.
 """
 
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -39,10 +41,22 @@ class LLM(Protocol):
         ...
 
 
-def ask_with_retry(llm: LLM, request: Request, tries: int = 2) -> Reply:
-    """Ask again after a failed call or an unusable answer; a plan limit is never retried."""
+RETRY_WAIT_S = 2.0          # a real model's wait before the second try; doubled after
+
+
+def ask_with_retry(llm: LLM, request: Request, tries: int = 2, wait: float | None = None,
+                   sleep: Callable[[float], None] = time.sleep) -> Reply:
+    """Ask again after a failed call or an unusable answer, waiting a little longer each
+    time (2 s, 4 s, 8 s...) so a busy service gets a moment. A plan limit is never retried.
+
+    The first wait is `wait`, or else the model's own `retry_wait` (the real adapters say
+    RETRY_WAIT_S; a fake in a test says nothing, so tests never sleep)."""
+    if wait is None:
+        wait = float(getattr(llm, "retry_wait", 0.0))
     last: LLMError | None = None
-    for _ in range(max(1, tries)):
+    for attempt in range(max(1, tries)):
+        if attempt and wait > 0:
+            sleep(wait * 2 ** (attempt - 1))
         try:
             return llm.ask(request)
         except PlanLimitError:

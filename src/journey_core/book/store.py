@@ -6,10 +6,11 @@ agent, a person) never sees a half-written file, and a crash loses nothing that 
 
 One writer at a time: a store holds an exclusive lock on the app's folder while it is open,
 because two processes each rewriting the snapshot from their own memory would silently drop
-each other's changes. Readers (the dashboard, `journey status`) need no lock.
+each other's changes. Readers (a dashboard, a status command) need no lock. The lock is
+`fcntl` on macOS and Linux and `msvcrt` on Windows; reading needs neither.
 """
 
-import fcntl
+import importlib
 import json
 import os
 import tempfile
@@ -24,16 +25,66 @@ from journey_core.workspace import AppSpace
 
 
 def write_atomic(path: Path, text: str) -> None:
-    """Write next to the target, then rename over it: readers see the old or the new file."""
+    """Write next to the target, then rename over it: readers see the old or the new file.
+    The file is flushed to disk before the rename, and the folder after it, so a power cut
+    leaves one of the two whole. It gets the usual permissions (0644 under the usual
+    umask), not the private 0600 a temporary file starts with, so a dashboard running as
+    another user can read it."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, 0o666 & ~_umask())
         os.replace(tmp, path)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
+    _sync_folder(path.parent)
+
+
+def _umask() -> int:
+    mask = os.umask(0)          # the only way to read it is to set it, so set it back
+    os.umask(mask)
+    return mask
+
+
+def _sync_folder(folder: Path) -> None:
+    """Make the rename itself survive a power cut. Not possible everywhere (Windows)."""
+    try:
+        fd = os.open(folder, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
+def _lock(handle: IO[str]) -> None:
+    """An exclusive lock on `handle` that does not wait. Raises OSError when it is held."""
+    try:
+        fcntl = importlib.import_module("fcntl")
+    except ImportError:         # Windows
+        msvcrt = importlib.import_module("msvcrt")
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        return
+    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def _unlock(handle: IO[str]) -> None:
+    try:
+        fcntl = importlib.import_module("fcntl")
+    except ImportError:
+        msvcrt = importlib.import_module("msvcrt")
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        return
+    fcntl.flock(handle, fcntl.LOCK_UN)
 
 
 def write_json(path: Path, data: Any) -> None:
@@ -48,7 +99,7 @@ class BookStore:
 
     def open(self, app_id: str, platform: str) -> Book:
         """The saved book (or a new empty one), wired so every change is saved at once.
-        Raises ConfigError when another journey process already has this app open."""
+        Raises ConfigError when another process already has this app open."""
         self._take_lock()
         if self._space.book.exists():
             return Book.from_dict(_parsed(self._space.book), clock=self._clock,
@@ -57,7 +108,7 @@ class BookStore:
 
     def close(self) -> None:
         if self._lock is not None:
-            fcntl.flock(self._lock, fcntl.LOCK_UN)
+            _unlock(self._lock)
             self._lock.close()
             self._lock = None
 
@@ -74,12 +125,12 @@ class BookStore:
         self._space.root.mkdir(parents=True, exist_ok=True)
         handle = (self._space.root / ".lock").open("w", encoding="utf-8")
         try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            _lock(handle)
         except OSError:
             handle.close()
             raise ConfigError(
-                "another journey process is already working on this app; wait for it or "
-                "stop it with `journey stop`") from None
+                "another journey process is already working on this app; wait for it to "
+                "end, or stop it") from None
         self._lock = handle
 
     def _persist(self, book: Book, event: Event) -> None:

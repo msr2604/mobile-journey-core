@@ -33,7 +33,7 @@ from typing import Any
 
 from journey_core.errors import ConfigError, LLMError, PlanLimitError
 from journey_core.llm.images import for_model
-from journey_core.llm.port import Reply, Request
+from journey_core.llm.port import RETRY_WAIT_S, Reply, Request
 
 Runner = Callable[..., "subprocess.CompletedProcess[str]"]
 
@@ -42,8 +42,14 @@ TIMEOUT_S = 600.0           # one answer, start-up included
 WEB_TIMEOUT_S = 1500.0      # a research probe: many searches and page reads
 ISOLATE_ENV = {"CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
 HOOK_TIMEOUT_S = 30
-# names of variables that hold a secret; none of them goes to the `claude` process
-SECRET_NAME = re.compile(r"(?i)(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL)")
+# names of variables that hold a secret; none of them goes to the `claude` process. A word
+# of the name, between underscores, says so: GITHUB_TOKEN, AWS_SECRET_ACCESS_KEY, APIKEY,
+# but not MONKEY_BUSINESS or TOKENIZERS_PARALLELISM.
+SECRET_NAME = re.compile(r"(?i)(?:^|_)(?:(?:API)?KEY|TOKEN|SECRET|PASSWORD|PASSWD|PASS|PAT|"
+                         r"CREDENTIALS?|AUTH)(?:_|$)")
+# Claude Code's own variables that only say where its settings live; kept, or a custom
+# config folder would look signed out
+KEEP = frozenset({"CLAUDE_CONFIG_DIR"})
 GUARD = Path(__file__).with_name("search_guard.py")
 # `onFailure: "block"` (a hook that cannot run refuses the call) needs this version or later
 HOOKS_FAIL_SAFE = (2, 1, 295)
@@ -68,8 +74,8 @@ def clean_env() -> dict[str, str]:
     whose name says it holds a key, token, secret or password (`GITHUB_TOKEN`,
     `AWS_SECRET_ACCESS_KEY`): the model call needs none of them."""
     env = {k: v for k, v in os.environ.items()
-           if not k.startswith(("ANTHROPIC_", "CLAUDE_")) and k != "CLAUDECODE"
-           and not SECRET_NAME.search(k)}
+           if k in KEEP or (not k.startswith(("ANTHROPIC_", "CLAUDE_")) and k != "CLAUDECODE"
+                            and not SECRET_NAME.search(k))}
     return env | ISOLATE_ENV
 
 
@@ -79,6 +85,7 @@ class ClaudeCodeLLM:
         self.model = model
         self.effort = effort
         self.image_max_side = image_max_side     # 0: screenshots go out full size
+        self.retry_wait = RETRY_WAIT_S           # ask_with_retry's first wait
         self._exe = exe
         self._run = runner
         self._plan_checked = False

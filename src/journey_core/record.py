@@ -53,7 +53,7 @@ class Step:
     submit: bool = False             # Enter was pressed after typing
     direction: str = ""              # which way a scroll went
     replayed: bool = False           # the move came from an earlier walk's recipe, not
-                                     # from the model (journey.explore.replay)
+                                     # from the model (the walker's replay)
     cost_usd: float = 0.0            # model calls of this step (and the second look it ended
                                      # with), at API list prices
     # the same screen under each variant the walk captures (dark, large-text...): for each
@@ -107,8 +107,8 @@ class Recorder:
 
     def save_tree(self, seq: int, obs: Observation) -> str:
         """Save what a screen reader gets from this screen (its elements, as data), next to
-        the screenshot. Checks that come after the walk (journey.screenreader,
-        journey.colors) read it. Returns the file, relative to the run folder."""
+        the screenshot. Checks that come after the walk (the accessibility checks: screen
+        reader, colours) read it. Returns the file, relative to the run folder."""
         name = f"shots/{seq:04d}.json"
         write_json(self._space.root / name, screen_to_dict(obs))
         return name
@@ -167,7 +167,7 @@ def read_tree(space: RunSpace, file: str) -> Observation | None:
         return None
     try:
         return screen_from_dict(json.loads(path.read_text(encoding="utf-8")))
-    except (OSError, ValueError, TypeError, KeyError):
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return None                              # a damaged file is a screen that was not saved
 
 
@@ -177,19 +177,23 @@ def read_probe(space: RunSpace, file: str) -> dict[str, Any]:
     if not file or not path.exists():
         return {}
     try:
-        data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):                # damaged or unreadable: as if it did not run
         return {}
-    return data
+    return data if isinstance(data, dict) else {}
 
 
 def read_steps(space: RunSpace) -> list[dict[str, Any]]:
+    """The run's steps, in order. A line that is not a whole step (the one being written
+    right now, cut off even mid-character) is skipped, never the whole log."""
     if not space.steps.exists():
         return []
     steps = []
-    for line in space.steps.read_text(encoding="utf-8").splitlines():
+    for raw in space.steps.read_bytes().splitlines():
         try:
-            steps.append(json.loads(line))
-        except json.JSONDecodeError:
-            continue                 # the line being written right now
+            step = json.loads(raw.decode("utf-8"))
+        except ValueError:               # UnicodeDecodeError and JSONDecodeError both
+            continue
+        if isinstance(step, dict):
+            steps.append(step)
     return steps

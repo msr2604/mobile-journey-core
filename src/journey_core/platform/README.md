@@ -42,15 +42,16 @@ phones and too large on tablets.
 
 ```mermaid
 flowchart LR
-    P["pipeline<br/>picks the profile<br/>from the app's platform"] --> G["safety: the guard"]
-    P --> X["explore: replay, prompts<br/>(through the guard)"]
-    P --> T["module.Tools"] --> M["modules: colors, screenreader"]
-    G & X & M -.-> PR["platform/"]
+    T["a tool<br/>picks the profile<br/>from the app's platform"] --> G["walker: the guard"]
+    T --> X["walker: replay, prompts<br/>(through the guard)"]
+    T --> M["a11y-lens: the checks"]
+    G & X & M -.-> PR["journey_core.platform"]
 ```
 
-The profile is picked once, in `pipeline.py` (`Context.profile`), and handed down: to the
-guard, which the explorer reads it from; to the replayer; to the modules through
-`module.Tools`. Code that is handed none uses `ANDROID`, the one platform walked today.
+Each tool picks the profile once, with `profile_for(app.platform)`, and hands it down: the
+walker to its guard, which its explorer reads it from, and to its replayer; the
+accessibility lens to each check. Code that is handed none uses `ANDROID`, the one platform
+walked today. An unknown name raises `UnknownPlatformError`, a `ConfigError`.
 
 ## Toolkits
 

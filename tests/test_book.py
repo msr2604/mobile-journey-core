@@ -1,6 +1,8 @@
 """The journey list and its rules."""
 
 import json
+import os
+import stat
 from pathlib import Path
 
 import pytest
@@ -13,9 +15,13 @@ from journey_core.book import (
     Origin,
     Status,
     Stopped,
+    check_ids,
     parse_ops,
     read_events,
+    store,
+    write_json,
 )
+from journey_core.book.book import DEFAULT_IMPORTANCE
 from journey_core.errors import ConfigError
 from journey_core.testing import FakeClock
 from journey_core.workspace import AppSpace
@@ -135,7 +141,7 @@ def test_journeys_left_mid_walk_go_back_in_the_queue(book: Book) -> None:
 
 
 def test_a_walk_the_run_did_not_get_to_the_end_of_is_walked_again(book: Book) -> None:
-    """`journey stop`, failures in a row, or a second look the plan's limit cut off: run
+    """Stopped by a person, failures in a row, or a second look the plan's limit cut off: run
     it again and it carries on with them."""
     for name in ("Stopped", "No second look", "Not shown", "Out of moves"):
         book.apply(add(name), "research", Origin.RESEARCH)
@@ -373,3 +379,77 @@ def test_conditions_the_walk_corrects_are_kept_as_what_the_app_showed(book: Book
     book.apply(update("see-bikes-on-the-map", conditions=GATED, reason="a help page"),
                "research", Origin.RESEARCH)                # the app outranks the web
     assert [c.kind for c in book.journeys[0].conditions] == ["region"]
+
+
+# ---- a saved list that is damaged, and how lists are written -----------------------------
+@pytest.mark.parametrize(("saved", "said"), [
+    ({"schema": 2, "app": "demo", "platform": "android"}, "schema 2"),
+    ({"platform": "android"}, "no 'app'"),
+    ({"app": "demo"}, "no 'platform'"),
+    ({"app": "demo", "platform": "android", "journeys": {}}, "must be a list"),
+    ({"app": "demo", "platform": "android", "journeys": [{"id": "a", "name": "A",
+                                                           "status": "flying"}]},
+     "journey a .*flying"),
+    ({"app": "demo", "platform": "android", "journeys": [{"name": "A"}]},
+     "journey number 1 .*no 'id'"),
+    ({"app": "demo", "platform": "android", "journeys": ["text"]}, "journey number 1"),
+    ({"app": "demo", "platform": "android", "seq": "many"}, "'seq' is not a number"),
+])
+def test_a_damaged_list_is_said_plainly_not_shown_as_a_traceback(
+        tmp_path: Path, saved: dict[str, object], said: str) -> None:
+    space = AppSpace(tmp_path)
+    space.book.write_text(json.dumps(saved), encoding="utf-8")
+    with pytest.raises(ConfigError, match=said):
+        BookStore(space).open("demo", "android")
+
+
+def test_a_list_written_before_the_schema_field_still_reads(tmp_path: Path) -> None:
+    space = AppSpace(tmp_path)
+    space.book.write_text(json.dumps({"app": "demo", "platform": "android"}), encoding="utf-8")
+    assert BookStore(space).open("demo", "android").app_id == "demo"
+
+
+def test_a_new_journey_with_importance_0_gets_the_default_as_an_update_would(
+        book: Book) -> None:
+    book.apply(add("Search", importance=0), "research", Origin.RESEARCH)
+    book.apply(add("Read", importance=0.5), "research", Origin.RESEARCH)
+    first = book.journeys[-1]
+    assert first.name == "Search"
+    assert first.importance == DEFAULT_IMPORTANCE
+    book.apply(add("Search", importance=0), "research", Origin.RESEARCH)
+    assert book.journeys[-1].importance == DEFAULT_IMPORTANCE      # 0 changed nothing
+
+
+def test_unknown_ids_name_where_ids_are_shown() -> None:
+    with pytest.raises(ConfigError, match=r"unknown journeys: nope\. the journey list of demo"):
+        check_ids(["a"], ["a", "nope"], "demo")
+    with pytest.raises(ConfigError, match=r"unknown journeys: nope\. `tool list` shows"):
+        check_ids(["a"], ["nope"], "demo", hint="`tool list` shows them")
+    check_ids(["a", "b"], ["b"], "demo")
+
+
+def test_a_saved_list_is_readable_by_others_as_a_plain_file_is(tmp_path: Path) -> None:
+    target = tmp_path / "deep" / "book.json"
+    write_json(target, {"a": 1})
+    old = os.umask(0o022)
+    try:
+        write_json(target, {"a": 2})
+    finally:
+        os.umask(old)
+    assert json.loads(target.read_text(encoding="utf-8")) == {"a": 2}
+    assert stat.S_IMODE(target.stat().st_mode) == 0o644
+    assert [p.name for p in target.parent.iterdir()] == ["book.json"]    # no temp left
+
+
+def test_a_failed_write_leaves_the_old_file_and_no_temp(tmp_path: Path,
+                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    target = tmp_path / "book.json"
+    write_json(target, {"a": 1})
+
+    def broken(*_: object) -> None:
+        raise OSError("disk full")
+    monkeypatch.setattr(store.os, "replace", broken)
+    with pytest.raises(OSError, match="disk full"):
+        write_json(target, {"a": 2})
+    assert json.loads(target.read_text(encoding="utf-8")) == {"a": 1}
+    assert [p.name for p in tmp_path.iterdir()] == ["book.json"]

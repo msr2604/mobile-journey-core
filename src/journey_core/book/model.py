@@ -156,6 +156,8 @@ class Journey:
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> Self:
+        """A saved journey. Raises KeyError, ValueError or TypeError when it is damaged;
+        `Book.from_dict` says which journey, plainly."""
         return cls(
             id=raw["id"],
             name=raw["name"],

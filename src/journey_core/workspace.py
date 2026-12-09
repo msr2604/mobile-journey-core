@@ -1,11 +1,16 @@
-"""Where everything journey writes lives. One place knows the folder layout.
+"""Where everything the journey tools write lives. One place knows the folder layout.
+
+This is the shared layout of the whole family (finder, walker, accessibility lens and
+mobile-journeys itself), so each tool can read what another wrote. Some files are written
+by one tool only; they are named here so no two tools pick the same name, and core never
+reads or writes them itself.
 
     <home>/apps/<app>/<platform>/book.json        the journey list (live views read this)
     <home>/apps/<app>/<platform>/events.jsonl     every change to it, in order
     <home>/apps/<app>/<platform>/research/        raw research replies, for audit
     <home>/apps/<app>/<platform>/source.json      screens and paths counted from source
     <home>/apps/<app>/<platform>/answer_key.json  the truth, written by a person (score)
-    <home>/apps/<app>/<platform>/results.json     what the modules said (journey.builder)
+    <home>/apps/<app>/<platform>/results.json     what the checks said (mobile-journeys)
     <home>/apps/<app>/<platform>/walks/<walk>/    walks made for modules: by ear, dark...
     <home>/apps/<app>/<platform>/runs/<run>/      one exploration: steps, shots, coverage
     <home>/apps/<app>/<platform>/walks/<walk>/runs/<run>/walk.json   how each journey ended
@@ -21,6 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from journey_core.catalog import App, Platform
+from journey_core.errors import ConfigError
 
 CAPTURE_WALK = "capture"
 WALKS, RUNS, SHOTS, THUMBS = "walks", "runs", "shots", "thumbs"
@@ -29,6 +35,16 @@ WALKS, RUNS, SHOTS, THUMBS = "walks", "runs", "shots", "thumbs"
 # walk ("" for the app's own runs), run, number, the other way it was kept ("dark"), type.
 SHOT_PATH = (rf"([\w-]+)/({'|'.join(p.value for p in Platform)})/(?:{WALKS}/([\w-]+)/)?"
              rf"{RUNS}/([\w-]+)/{SHOTS}/(\d{{1,6}})(?:\.([a-z][\w-]{{0,40}}))?\.(png|jpg)$")
+
+
+def folder_name(name: str, what: str) -> str:
+    """`name` as one folder inside its parent: anything but letters, digits, "." and "-"
+    becomes "-". Raises ConfigError when nothing is left but dots ("..", "."), which would
+    point at the parent folder or above it, where the real journey list lives."""
+    folder = re.sub(r"[^\w.-]+", "-", name).strip("-")
+    if folder.strip(".") == "":
+        raise ConfigError(f"{name!r} cannot name a {what} folder: use letters or digits")
+    return folder
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,19 +75,19 @@ class AppSpace:
 
     @property
     def results(self) -> Path:
-        """What the modules said about this app's journeys (journey.builder)."""
+        """What the checks said about this app's journeys (written by mobile-journeys)."""
         return self.root / "results.json"
 
     @property
     def activity(self) -> Path:
-        """What the command working on this app is doing right now (journey.activity)."""
+        """What the command working on this app is doing right now (written by mobile-journeys)."""
         return self.root / "activity.json"
 
     def walk(self, kind: str) -> "AppSpace":
         """A scratch space for walks made for modules (by ear, large text, another
         language...): its own copy of the journey list and its own runs, so the real ones
         are not touched. "language=fr" lives in the folder "language-fr"."""
-        return AppSpace(self.walks / re.sub(r"[^\w.-]+", "-", kind).strip("-"))
+        return AppSpace(self.walks / folder_name(kind, "walk"))
 
     @property
     def walks(self) -> Path:
@@ -93,7 +109,7 @@ class AppSpace:
         return self.root / RUNS
 
     def run(self, run_id: str) -> "RunSpace":
-        return RunSpace(self.runs / run_id)
+        return RunSpace(self.runs / folder_name(run_id, "run"))
 
     def latest_run(self) -> "RunSpace | None":
         if not self.runs.is_dir():
@@ -127,7 +143,8 @@ class RunSpace:
 
     @property
     def walk_ended(self) -> Path:
-        """In a walk made for modules: how each of its journeys ended (journey.builder)."""
+        """In a walk made for checks: how each of its journeys ended (written by
+        mobile-journeys)."""
         return self.root / "walk.json"
 
     @property
@@ -152,7 +169,7 @@ class Workspace:
 
     @property
     def telemetry(self) -> Path:
-        """What journey recorded of its own use (journey.telemetry), one event a line."""
+        """What mobile-journeys recorded of its own use, one event a line (written by it)."""
         return self.home / "telemetry" / "events.jsonl"
 
     @property

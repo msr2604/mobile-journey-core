@@ -9,9 +9,11 @@ it through `--settings`) and gets the blocked sites as its arguments:
   limited to some sites (`allowed_domains`) keeps only the sites that are not blocked (the
   two lists cannot be sent together); if none is left, the search is refused.
 - WebFetch: a page on a blocked site is refused (the permission rules already do this; the
-  hook is a second lock), and so is a copy of one: an address that names a blocked site
-  in its path (`web.archive.org/web/2026/https://github.com/...`, a reader proxy), which
-  the permission rules cannot see.
+  hook is a second lock), and so is a copy of one, which the permission rules cannot see:
+  an address that names a blocked site in its path (`web.archive.org/web/2026/https://
+  github.com/...`, a reader proxy), passes a page there in its query or fragment
+  (`translate.google.com/translate?u=https://github.com/...`), or is a translation host's
+  copy of the site (`github-com.translate.goog`).
 
 It reads the hook's JSON on stdin and writes its decision as JSON on stdout. Anything it
 cannot read ends in exit code 2, which refuses the tool call: a broken hook never lets a
@@ -42,12 +44,39 @@ def on_site(host: str, site: str) -> bool:
 
 
 def names_site(url: str, site: str) -> bool:
-    """The address names `site` in its path, as a whole name (a copy of a page there). A
-    query that names it (`?ref=github.com`) is no copy."""
+    """The address is a copy of a page on `site`: it names the site in its path, as a
+    whole name, or passes an address there in its query or fragment (`?u=https://github.com
+    /x`, `#url=github.com/x`). A bare mention in the query (`?ref=github.com`) is no copy."""
     text = url.strip()
-    path = urlsplit(text if "://" in text else "//" + text).path
-    return bool(re.search(rf"(?<![\w-]){re.escape(site)}(?![\w-]|\.\w)",
-                          unquote(unquote(path)).lower()))
+    parts = urlsplit(text if "://" in text else "//" + text)
+    if _mentions(unquote(unquote(parts.path)), site):
+        return True
+    for value in _values(parts.query) + _values(parts.fragment):
+        if ("://" in value or "/" in value) and _mentions(value, site):
+            return True
+    return False
+
+
+def _mentions(text: str, site: str) -> bool:
+    return bool(re.search(rf"(?<![\w-]){re.escape(site)}(?![\w-]|\.\w)", text.lower()))
+
+
+def _values(part: str) -> list[str]:
+    """Each value in a query or fragment, decoded twice (an address inside an address)."""
+    out = []
+    for pair in part.split("&"):
+        value = pair.partition("=")[2] if "=" in pair else pair
+        out.append(unquote(unquote(value.replace("+", " "))))
+    return out
+
+
+def translated_copy(host: str, site: str) -> bool:
+    """`github-com.translate.goog`: Google's translated copy of a site, whose name has
+    every "-" doubled and every "." turned into "-"."""
+    if not host.endswith(".translate.goog"):
+        return False
+    return host.removesuffix(".translate.goog").split(".")[-1] == (
+        site.replace("-", "--").replace(".", "-"))
 
 
 def overlaps(a: str, b: str) -> bool:
@@ -65,7 +94,8 @@ def decide(event: dict[str, Any], blocked: list[str]) -> dict[str, Any] | None:
     if tool == "WebFetch":
         url = str(tool_input.get("url") or "")
         host = host_of(url)
-        if not host or any(on_site(host, site) or names_site(url, site) for site in blocked):
+        if not host or any(on_site(host, site) or names_site(url, site)
+                           or translated_copy(host, site) for site in blocked):
             return deny(f"{host or 'this address'} is a blocked site: research does not "
                         "read source code or app downloads")
         return None

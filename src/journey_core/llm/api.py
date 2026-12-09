@@ -1,8 +1,9 @@
 """Model calls through the Anthropic API, for people without a Claude plan.
 
-Opt-in only: set JOURNEY_BACKEND=api. Every call is billed to the API key's account, which
-is why the default stays the Claude plan (journey_core.llm.claude_code) and why this adapter
-never starts by itself. Needs the SDK: `pip install "mobile-journeys[api]"`.
+Opt-in only: a tool builds `AnthropicAPILLM` itself, when its user asks for it. Every call
+is billed to the API key's account, which is why the default stays the Claude plan
+(journey_core.llm.claude_code) and why this adapter never starts by itself. Needs the SDK:
+`pip install "mobile-journey-core[api]"`.
 
 Each call is one Messages request, boxed in the same way as a plan call:
 
@@ -14,19 +15,26 @@ Each call is one Messages request, boxed in the same way as a plan call:
 
 The cost of each call is worked out from its token counts and web searches at the published
 list prices, each part priced as the model that answered it (a fallback model may answer),
-so the dashboard's "Model cost" row means the same thing on both backends.
+so the dashboard's "Model cost" row means the same thing on both backends. A dated model id
+(`claude-opus-5-5-20261101`) is priced as its model; one with no known price is logged once
+and counted as its web searches alone, never guessed.
 """
 
 import base64
 import importlib
 import json
+import logging
+import re
 import time
 from types import ModuleType
 from typing import Any
 
 from journey_core.errors import ConfigError, LLMError
 from journey_core.llm.images import for_model
-from journey_core.llm.port import Reply, Request
+from journey_core.llm.port import RETRY_WAIT_S, Reply, Request
+
+log = logging.getLogger(__name__)
+_UNPRICED: set[str] = set()       # models already logged as having no known price
 
 MAX_TOKENS = 64_000              # streamed, so a long research answer is never cut short
 MAX_CONTINUATIONS = 5            # resumes of a web search loop the server paused
@@ -44,8 +52,8 @@ def load_sdk() -> ModuleType:
     try:
         return importlib.import_module("anthropic")
     except ImportError:
-        raise ConfigError('JOURNEY_BACKEND=api needs the Anthropic SDK: '
-                          'pip install "mobile-journeys[api]"') from None
+        raise ConfigError('the API backend needs the Anthropic SDK: '
+                          'pip install "mobile-journey-core[api]"') from None
 
 
 class AnthropicAPILLM:
@@ -54,6 +62,7 @@ class AnthropicAPILLM:
         self.model = model
         self.effort = effort
         self.image_max_side = image_max_side
+        self.retry_wait = RETRY_WAIT_S           # ask_with_retry's first wait
         self._client = client
         self._sdk: ModuleType | None = None
 
@@ -185,14 +194,27 @@ def cost_of(model: str, usage: Any) -> float:
     price) plus the web searches it ran. Web fetches have no fee of their own."""
     searches = _n(getattr(usage, "server_tool_use", None), "web_search_requests")
     fees = searches * WEB_SEARCH_PER_REQUEST
-    price = PRICES.get(model)
+    price = price_of(model)
     if price is None:
+        if model not in _UNPRICED:
+            _UNPRICED.add(model)
+            log.warning("no list price known for %s: its tokens are not counted in the "
+                        "cost", model)
         return fees
     per_in, per_out, per_read = price
     return fees + (_n(usage, "input_tokens") * per_in
                    + _n(usage, "cache_creation_input_tokens") * per_in * 1.25
                    + _n(usage, "cache_read_input_tokens") * per_read
                    + _n(usage, "output_tokens") * per_out) / 1_000_000
+
+
+def price_of(model: str) -> tuple[float, float, float] | None:
+    """The list price of `model`, or of the model a dated id names
+    (`claude-opus-5-5-20261101`). None when it is not known."""
+    if model in PRICES:
+        return PRICES[model]
+    base = re.sub(r"-\d{8}$", "", model)
+    return PRICES.get(base)
 
 
 def _n(usage: Any, name: str) -> int:

@@ -54,7 +54,19 @@ def _with_pillow(png: bytes, max_side: int) -> bytes | None:
     return out.getvalue()
 
 
+def png_size(png: bytes) -> tuple[int, int] | None:
+    """Width and height from a PNG's header, or None when it is not a PNG."""
+    if len(png) < 24 or png[:8] != b"\x89PNG\r\n\x1a\n" or png[12:16] != b"IHDR":
+        return None
+    return int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
+
+
 def _with_sips(png: bytes, max_side: int) -> bytes | None:
+    # `sips -Z` scales up as well as down: a picture already small enough is left alone,
+    # as the Pillow path does, and one whose size cannot be read is not handed to it
+    size = png_size(png)
+    if size is None or max(size) <= max_side:
+        return None
     sips = shutil.which("sips")
     if sips is None:
         return None
