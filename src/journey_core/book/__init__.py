@@ -18,7 +18,8 @@ from journey_core.book.model import (
     Stopped,
 )
 from journey_core.book.ops import OPS_SCHEMA, JourneyOp, parse_ops
-from journey_core.book.store import BookStore, read_book, read_events, write_atomic, write_json
+from journey_core.book.store import BookStore, read_book, read_events
+from journey_core.files import write_atomic, write_json
 
 __all__ = [
     "CONDITION_KINDS",

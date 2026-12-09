@@ -2,10 +2,10 @@
 
 Layers, lowest first. A part may use the parts listed for it and nothing else:
 
-- base: `errors`, `screen`, `imaging`, `stopping` (they use nothing)
+- base: `errors`, `screen`, `imaging`, `stopping`, `files` (they use nothing)
 - built on the base: `platform` (screen), `llm` (errors, imaging), `catalog` (errors)
-- the folder layout and the journey list: `workspace` (catalog), `book` (errors, workspace)
-- the record of one walk, step by step: `record` (book, imaging, screen, workspace)
+- the folder layout and the journey list: `workspace` (catalog), `book` (errors, files, workspace)
+- the record of one walk, step by step: `record` (files, imaging, screen, workspace)
 - edges: `testing` (stand-ins for tests), the package's `__init__` and `__main__`
 """
 
@@ -21,12 +21,13 @@ ALLOWED: dict[str, set[str]] = {
     "screen": set(),
     "imaging": set(),
     "stopping": set(),
+    "files": set(),
     "platform": {"errors", "screen"},
     "llm": {"errors", "imaging"},
     "catalog": {"errors"},
     "workspace": {"catalog", "errors"},
-    "book": {"errors", "workspace"},
-    "record": {"book", "imaging", "screen", "workspace"},
+    "book": {"errors", "files", "workspace"},
+    "record": {"files", "imaging", "screen", "workspace"},
     "testing": {"errors", "llm", "screen"},
     "__init__": set(),
     "__main__": {"__init__"},

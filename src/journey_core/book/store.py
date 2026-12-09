@@ -12,8 +12,6 @@ each other's changes. Readers (a dashboard, a status command) need no lock. The 
 
 import importlib
 import json
-import os
-import tempfile
 from pathlib import Path
 from types import TracebackType
 from typing import IO, Any, Self
@@ -21,48 +19,8 @@ from typing import IO, Any, Self
 from journey_core.book.book import Book, Clock, utc_now
 from journey_core.book.model import Event
 from journey_core.errors import ConfigError
+from journey_core.files import write_json
 from journey_core.workspace import AppSpace
-
-
-def write_atomic(path: Path, text: str) -> None:
-    """Write next to the target, then rename over it: readers see the old or the new file.
-    The file is flushed to disk before the rename, and the folder after it, so a power cut
-    leaves one of the two whole. It gets the usual permissions (0644 under the usual
-    umask), not the private 0600 a temporary file starts with, so a dashboard running as
-    another user can read it."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-            f.flush()
-            os.fsync(f.fileno())
-        os.chmod(tmp, 0o666 & ~_umask())
-        os.replace(tmp, path)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
-    _sync_folder(path.parent)
-
-
-def _umask() -> int:
-    mask = os.umask(0)          # the only way to read it is to set it, so set it back
-    os.umask(mask)
-    return mask
-
-
-def _sync_folder(folder: Path) -> None:
-    """Make the rename itself survive a power cut. Not possible everywhere (Windows)."""
-    try:
-        fd = os.open(folder, os.O_RDONLY)
-    except OSError:
-        return
-    try:
-        os.fsync(fd)
-    except OSError:
-        pass
-    finally:
-        os.close(fd)
 
 
 def _lock(handle: IO[str]) -> None:
@@ -85,10 +43,6 @@ def _unlock(handle: IO[str]) -> None:
         msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
         return
     fcntl.flock(handle, fcntl.LOCK_UN)
-
-
-def write_json(path: Path, data: Any) -> None:
-    write_atomic(path, json.dumps(data, indent=1, ensure_ascii=False) + "\n")
 
 
 class BookStore:

@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from journey_core.record import (
+    RUN_SCHEMA,
     THUMB_SIDE,
     Recorder,
     RunRecord,
@@ -163,8 +164,8 @@ def test_the_run_record_is_saved_as_run_json(recorder: Recorder, space: RunSpace
                        moves=12, extra={"note": "first"})
     recorder.save_run(record)
     saved = json.loads(space.meta.read_text(encoding="utf-8"))
-    assert saved == asdict(record)
-    assert RunRecord(**saved) == record
+    assert saved == {"schema": RUN_SCHEMA, **asdict(record)}   # the layout's version
+    assert RunRecord.from_dict(saved) == record
     assert (saved["app_version"], saved["stopped"]) == ("", "")
 
 

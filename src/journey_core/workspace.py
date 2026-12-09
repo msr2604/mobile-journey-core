@@ -33,16 +33,20 @@ WALKS, RUNS, SHOTS, THUMBS = "walks", "runs", "shots", "thumbs"
 
 # A screenshot's path under the apps folder, as the dashboard asks for it: app, platform,
 # walk ("" for the app's own runs), run, number, the other way it was kept ("dark"), type.
-SHOT_PATH = (rf"([\w-]+)/({'|'.join(p.value for p in Platform)})/(?:{WALKS}/([\w-]+)/)?"
-             rf"{RUNS}/([\w-]+)/{SHOTS}/(\d{{1,6}})(?:\.([a-z][\w-]{{0,40}}))?\.(png|jpg)$")
+# A walk or run folder may hold a dot (`folder_name` keeps them) but never starts with one,
+# so ".." cannot be asked for.
+FOLDER = r"[\w-][\w.-]*"
+SHOT_PATH = (rf"([\w-]+)/({'|'.join(p.value for p in Platform)})/(?:{WALKS}/({FOLDER})/)?"
+             rf"{RUNS}/({FOLDER})/{SHOTS}/(\d{{1,6}})(?:\.([a-z][\w-]{{0,40}}))?\.(png|jpg)$")
 
 
 def folder_name(name: str, what: str) -> str:
     """`name` as one folder inside its parent: anything but letters, digits, "." and "-"
-    becomes "-". Raises ConfigError when nothing is left but dots ("..", "."), which would
+    becomes "-", and it never starts with a dot (a hidden folder, which the dashboard does
+    not serve). Raises ConfigError when nothing is left but dots ("..", "."), which would
     point at the parent folder or above it, where the real journey list lives."""
-    folder = re.sub(r"[^\w.-]+", "-", name).strip("-")
-    if folder.strip(".") == "":
+    folder = re.sub(r"[^\w.-]+", "-", name).strip("-").lstrip(".-")
+    if folder.strip(".-") == "":
         raise ConfigError(f"{name!r} cannot name a {what} folder: use letters or digits")
     return folder
 

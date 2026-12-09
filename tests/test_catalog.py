@@ -265,9 +265,12 @@ def test_source_hosts_come_from_urls_and_ssh_addresses_once_each() -> None:
     assert app.source_hosts() == ("gitlab.example", "bitbucket.org")
 
 
-def test_short_github_names_and_folders_have_no_host() -> None:
+def test_short_github_names_mean_github_and_folders_have_no_host() -> None:
     assert one(WIKIPEDIA).source_hosts() == ("github.com",)
-    assert one(minimal(android_repo='"acme/app"', ios_repo='"/src/app"')).source_hosts() == ()
+    # "owner/name" is GitHub's short form: research must keep off github.com for it too
+    assert one(minimal(android_repo='"acme/app"', ios_repo='"/src/app"')).source_hosts() \
+        == ("github.com",)
+    assert one(minimal(ios_repo='"/src/app"')).source_hosts() == ()
     assert one(minimal()).source_hosts() == ()
 
 

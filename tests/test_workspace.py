@@ -18,7 +18,7 @@ def test_the_layout_of_one_app() -> None:
     assert APP.captures.root == APP.root / "walks" / "capture"
 
 
-@pytest.mark.parametrize("name", ["..", ".", "...", "", "///", " "])
+@pytest.mark.parametrize("name", ["..", ".", "...", "", "///", " ", "../..", ".-."])
 def test_a_walk_or_run_named_only_by_dots_is_refused(name: str) -> None:
     # ".." would point the scratch walk at the app's own folder, and its own journey
     # list at the real one
@@ -28,7 +28,7 @@ def test_a_walk_or_run_named_only_by_dots_is_refused(name: str) -> None:
         APP.run(name)
 
 
-@pytest.mark.parametrize("name", ["../..", "../evil", "a/../../b", "x/y"])
+@pytest.mark.parametrize("name", ["../evil", "a/../../b", "x/y", ".hidden"])
 def test_a_name_with_slashes_stays_one_folder_inside(name: str) -> None:
     for space in (APP.walk(name), APP.run(name).root):
         root = space.root if isinstance(space, AppSpace) else space

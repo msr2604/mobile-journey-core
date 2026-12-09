@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from journey_core import files
 from journey_core.book import (
     NO_SECOND_LOOK,
     Book,
@@ -18,7 +19,6 @@ from journey_core.book import (
     check_ids,
     parse_ops,
     read_events,
-    store,
     write_json,
 )
 from journey_core.book.book import DEFAULT_IMPORTANCE
@@ -432,10 +432,12 @@ def test_a_saved_list_is_readable_by_others_as_a_plain_file_is(tmp_path: Path) -
     target = tmp_path / "deep" / "book.json"
     write_json(target, {"a": 1})
     old = os.umask(0o022)
+    files._UMASK.clear()             # read once per process: read it again here
     try:
         write_json(target, {"a": 2})
     finally:
         os.umask(old)
+        files._UMASK.clear()
     assert json.loads(target.read_text(encoding="utf-8")) == {"a": 2}
     assert stat.S_IMODE(target.stat().st_mode) == 0o644
     assert [p.name for p in target.parent.iterdir()] == ["book.json"]    # no temp left
@@ -448,7 +450,7 @@ def test_a_failed_write_leaves_the_old_file_and_no_temp(tmp_path: Path,
 
     def broken(*_: object) -> None:
         raise OSError("disk full")
-    monkeypatch.setattr(store.os, "replace", broken)
+    monkeypatch.setattr(files.os, "replace", broken)
     with pytest.raises(OSError, match="disk full"):
         write_json(target, {"a": 2})
     assert json.loads(target.read_text(encoding="utf-8")) == {"a": 1}

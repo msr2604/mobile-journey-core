@@ -15,11 +15,14 @@ from urllib.parse import urlsplit
 
 from journey_core.errors import ConfigError
 
-ID_RX = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-# An app's name on the phone, as Android and iOS write them: letters, digits, dots,
+# Both are matched whole (`fullmatch`): "$" would also let a trailing newline through.
+ID_RX = re.compile(r"[a-z0-9][a-z0-9-]*", re.ASCII)
+# An app's name on the phone, as Android and iOS write them: ASCII letters, digits, dots,
 # underscores and dashes. It is handed to the phone's shell, so nothing else gets in.
-PACKAGE_RX = re.compile(r"^[A-Za-z][\w-]*(\.[\w-]+)+$")
+PACKAGE_RX = re.compile(r"[A-Za-z][\w-]*(\.[\w-]+)+", re.ASCII)
 SCP_RX = re.compile(r"^[\w.-]+@([\w.-]+):")         # git@host:org/repo.git
+SHORT_RX = re.compile(r"[\w.-]+/[\w.-]+", re.ASCII)  # owner/name: a repository on GitHub
+GITHUB = "github.com"
 ACCOUNTS = ("none", "optional", "required")
 RULE_SCOPES = ("sign_in", "internal", "safety")     # what a scope_rule may rule
 OPTIONAL = {"kind": "app", "framework": "native", "account": "optional", "ios_bundle": "",
@@ -105,7 +108,8 @@ class App:
         hosts = []
         for repo in (self.android_repo, self.ios_repo):
             scp = SCP_RX.match(repo)
-            host = scp.group(1) if scp else urlsplit(repo).hostname if "://" in repo else ""
+            host = (scp.group(1) if scp else urlsplit(repo).hostname if "://" in repo
+                    else GITHUB if SHORT_RX.fullmatch(repo) else "")
             if host and host not in hosts:
                 hosts.append(host)
         return tuple(hosts)
@@ -152,7 +156,7 @@ def _app(row: dict[str, Any], own: bool, where: str = "catalog.toml") -> App:
     if unknown:
         raise ConfigError(f"{where}: app {label!r} has unknown fields {sorted(unknown)}; "
                           f"known fields: {sorted(known)}")
-    if not isinstance(row.get("id"), str) or not ID_RX.match(row["id"]):
+    if not isinstance(row.get("id"), str) or not ID_RX.fullmatch(row["id"]):
         raise ConfigError(f"{where}: every app needs an id of lower-case letters, digits "
                           f"and dashes (got {label!r})")
     if not row.get("name"):
@@ -161,7 +165,7 @@ def _app(row: dict[str, Any], own: bool, where: str = "catalog.toml") -> App:
         raise ConfigError(f"{where}: app {label!r} needs android_package or ios_bundle")
     for name in ("android_package", "ios_bundle"):
         value = row.get(name)
-        if value and not (isinstance(value, str) and PACKAGE_RX.match(value)):
+        if value and not (isinstance(value, str) and PACKAGE_RX.fullmatch(value)):
             raise ConfigError(f"{where}: app {label!r}: {name} must look like "
                               f"com.example.app (got {value!r})")
     for name in TEXT_FIELDS:

@@ -162,7 +162,7 @@ class Journey:
             id=raw["id"],
             name=raw["name"],
             goal=raw.get("goal", ""),
-            steps=tuple(raw.get("steps", ())),
+            steps=_texts(raw.get("steps", ()), "steps"),
             importance=clamp01(raw.get("importance", 0.0)),
             origin=Origin(raw.get("origin", Origin.RESEARCH)),
             status=Status(raw.get("status", Status.PROPOSED)),
@@ -173,7 +173,7 @@ class Journey:
             run_id=raw.get("run_id", ""),
             updated_at=raw.get("updated_at", ""),
             done_when=raw.get("done_when", ""),
-            seen_by=tuple(raw.get("seen_by", ())),
+            seen_by=_texts(raw.get("seen_by", ()), "seen_by"),
             stopped_by=raw.get("stopped_by", ""),
             stop_note=raw.get("stop_note", ""),
             check=raw.get("check", ""),
@@ -242,3 +242,10 @@ def clamp01(value: Any) -> float:
         return max(0.0, min(1.0, float(value)))
     except (TypeError, ValueError):
         return 0.0
+
+
+def _texts(raw: Any, name: str) -> tuple[str, ...]:
+    """A saved list of texts. A string is not one ("abc" would be read as three steps)."""
+    if not isinstance(raw, list | tuple) or not all(isinstance(x, str) for x in raw):
+        raise TypeError(f"{name} must be a list of texts, not {raw!r:.60}")
+    return tuple(raw)

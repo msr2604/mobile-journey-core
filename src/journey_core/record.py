@@ -5,11 +5,11 @@ import math
 import re
 import statistics
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
-from journey_core.book import write_json
+from journey_core.files import write_json
 from journey_core.imaging import shrink_to_jpeg
 from journey_core.screen import Observation, screen_from_dict, screen_to_dict
 from journey_core.workspace import RunSpace
@@ -65,6 +65,11 @@ class Step:
                                      # on the same screen share it, and its variants
 
 
+# The version of a run folder's layout: run.json and the lines of steps.jsonl. run.json
+# carries it ("schema": 1); a run without one was written before it was kept, in layout 1.
+RUN_SCHEMA = 1
+
+
 @dataclass(slots=True)
 class RunRecord:
     run_id: str
@@ -81,6 +86,13 @@ class RunRecord:
     stopped: str = ""
     moves: int = 0
     extra: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def from_dict(cls, raw: Mapping[str, Any]) -> "RunRecord":
+        """A saved run.json: its layout's version and any field a newer version added are
+        left out."""
+        known = {f.name for f in fields(cls)}
+        return cls(**{k: v for k, v in raw.items() if k in known})
 
 
 class Recorder:
@@ -141,7 +153,7 @@ class Recorder:
             f.write(json.dumps(asdict(step), ensure_ascii=False) + "\n")
 
     def save_run(self, record: RunRecord) -> None:
-        write_json(self._space.meta, asdict(record))
+        write_json(self._space.meta, {"schema": RUN_SCHEMA, **asdict(record)})
 
 
 def screen_reads(seconds: Iterable[float]) -> dict[str, Any] | None:

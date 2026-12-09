@@ -31,6 +31,27 @@ Fixes from a review. Nothing public was removed, so tools built on 0.1.0 keep wo
 - More tests: the site guard, imaging, workspace, book loading, `record`, `platform`,
   `catalog`, `screen`.
 
+From a second review:
+
+- App ids and package names are matched whole and in ASCII only: a trailing newline or a
+  non-ASCII letter no longer gets through to the phone's shell.
+- `App.source_hosts()` counts GitHub's short form (`owner/name`) as `github.com`.
+- An update with `needs_account: false` brings an out-of-scope journey back only when its
+  reason says no account is needed ("without an account", "works as a guest"), not when
+  it only mentions an account ("shows the account name").
+- A page cited for two quotes keeps both; before, the second quote was dropped.
+- A save that fails (a full disk) puts the book back as it is on disk and re-raises, so
+  memory never runs ahead of the file. A saved `steps` or `seen_by` that is not a list of
+  texts is damage, not one step per letter.
+- The umask is read once, under a lock: another thread no longer sees it cleared to 0.
+- `run.json` carries `"schema": 1` for the run folder's layout; `RunRecord.from_dict`
+  reads it back. Run and walk folders never start with a dot, and screenshots in a folder
+  with a dot in its name (`2026-12-09.retry`) can be served.
+- The atomic file helpers moved to `journey_core.files`, below `book` and `record`;
+  `journey_core.book` still exports them.
+- `OPS_SCHEMA`'s docstring says it is always one property of an object, never the root.
+- Tests for `mark_seen`, `absorb`, `set_checks`, `fix_quote` and the lock conflict.
+
 ## 0.1.0 (2026-12-08)
 
 First release, split out of [mobile-journeys](https://github.com/msr2604/mobile-journeys)

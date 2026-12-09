@@ -2,7 +2,9 @@
 
 Agents answer in JSON; `JourneyOp.parse` turns that into typed, bounded data so nothing an
 agent (or a web page it read) wrote reaches the book unchecked. `OPS_SCHEMA` is the JSON
-schema the model is held to.
+schema the model is held to. It describes a list, so it is always one property of the
+answer's object (`{"ops": OPS_SCHEMA}`), never the whole answer: structured output wants
+an object at the root.
 """
 
 from dataclasses import dataclass

@@ -44,9 +44,14 @@ SCHEMA = 1                   # the version of book.json's layout
 DEFAULT_IMPORTANCE = 0.3     # a new journey that says nothing (or 0) about how much it matters
 DESCRIBES = frozenset({"name", "goal", "entry_point", "steps", "done_when", "needs_first",
                        "conditions", "needs_account"})
-# a reason that is about accounts or signing in ("can be done without an account")
-ABOUT_ACCOUNTS = re.compile(
-    r"(?i)\baccount|\b(?:sign|log)(?:ed|ing|ged|ging)?[ -]?(?:in|on|out|up)\b")
+# a reason that says no account is needed ("can be done without an account", "works as a
+# guest"), not one that only mentions accounts ("shows the account name")
+_SIGN = r"(?:sign|log)(?:ed|ing|ged|ging)?[ -]?(?:in|on|up)"
+NO_ACCOUNT_NEEDED = re.compile(
+    r"(?i)\b(?:without|no|not?\s+need(?:s|ed)?|doesn'?t\s+need|isn'?t\s+needed)\b[^.;]{0,30}"
+    rf"\b(?:an?\s+)?(?:account|{_SIGN})"
+    rf"|\b(?:account|{_SIGN})\b[^.;]{{0,30}}\b(?:not\s+(?:needed|required)|optional)\b"
+    r"|\b(?:as\s+a\s+guest|guest\s+mode|signed[ -]out)\b")
 
 Clock = Callable[[], datetime]
 Sink = Callable[["Book", Event], None]
@@ -80,6 +85,9 @@ class Book:
         self._clock = clock
         self._sink = sink
         self._lock = RLock()
+        # what each journey changed since the last save was before it, so a save that
+        # fails (a full disk) can put the book back as it is on disk
+        self._unsaved: dict[str, Journey | None] = {}
 
     # ---- reading -------------------------------------------------------------------
     @property
@@ -270,8 +278,13 @@ class Book:
 
     def set_phase(self, phase: str, detail: str = "", actor: str = "journey") -> Event:
         with self._lock:
+            before = self.phase, self.phase_detail
             self.phase, self.phase_detail = phase, detail
-            return self._emit(actor, "phase", "", f"{phase}: {detail}" if detail else phase)
+            try:
+                return self._emit(actor, "phase", "", f"{phase}: {detail}" if detail else phase)
+            except BaseException:
+                self.phase, self.phase_detail = before
+                raise
 
     # ---- the rules -----------------------------------------------------------------
     def _add(self, op: JourneyOp, actor: str, origin: Origin, sighting: str = "") -> Event:
@@ -323,7 +336,8 @@ class Book:
         sends `needs_account: false` and `importance: 0`. Read safely:
         - needs_account true always moves a journey out of scope (the cautious direction)
         - needs_account false brings an account-only journey back only when the op's reason
-          speaks of accounts or signing in: that is a change meant, not a blank filled in
+          says no account is needed: that is a change meant, not a blank filled in (a
+          reason that only mentions an account, "shows the account name", is not enough)
         - importance 0 in an update changes nothing (`_update`)"""
         changes: dict[str, Any] = {}
         if op.op == "update" and op.name and name_key(op.name) != name_key(j.name) \
@@ -337,7 +351,7 @@ class Book:
             changes["needs_account"] = True
             if j.status in (Status.PROPOSED, Status.WALKING):
                 changes |= {"status": Status.OUT_OF_SCOPE, "outcome": "needs a signed-in account"}
-        elif op.needs_account is False and j.needs_account and ABOUT_ACCOUNTS.search(op.reason):
+        elif op.needs_account is False and j.needs_account and NO_ACCOUNT_NEEDED.search(op.reason):
             changes["needs_account"] = False
             if j.status is Status.OUT_OF_SCOPE:
                 changes |= {"status": Status.PROPOSED, "outcome": ""}
@@ -364,6 +378,7 @@ class Book:
         return ident
 
     def _put(self, journey: Journey) -> None:
+        self._unsaved.setdefault(journey.id, self._journeys.get(journey.id))
         self._journeys[journey.id] = journey.with_(updated_at=self._stamp())
 
     def _stamp(self) -> str:
@@ -374,8 +389,23 @@ class Book:
         self._seq += 1
         event = Event(self._seq, self._stamp(), actor, kind, journey_id, summary, data or {})
         if self._sink is not None:
-            self._sink(self, event)
+            try:
+                self._sink(self, event)
+            except BaseException:
+                self._undo()             # memory stays as the disk has it; the caller is told
+                raise
+        self._unsaved.clear()
         return event
+
+    def _undo(self) -> None:
+        """Take back the changes since the last save, and the event number of this one."""
+        for journey_id, before in self._unsaved.items():
+            if before is None:
+                self._journeys.pop(journey_id, None)
+            else:
+                self._journeys[journey_id] = before
+        self._unsaved.clear()
+        self._seq -= 1
 
     # ---- (de)serialising -------------------------------------------------------------
     def to_dict(self) -> dict[str, Any]:
@@ -432,10 +462,25 @@ def not_finished(j: Journey) -> bool:
 
 
 def _merge_evidence(old: tuple[Evidence, ...], new: tuple[Evidence, ...]) -> tuple[Evidence, ...]:
-    """Add pages not cited yet; a page cited before without a quote takes the new quote."""
-    by_source = {e.source: e for e in new if e.source}
-    kept = tuple(by_source[e.source] if not e.quote and by_source.get(e.source, e).quote else e
-                 for e in old)
-    seen = {e.source for e in kept}
-    extra = tuple(e for e in new if e.source and e.source not in seen)
-    return (kept + extra)[:MAX_EVIDENCE]
+    """Add citations not made yet, each a (page, quote): one page may be cited for two
+    quotes. A page cited before without a quote takes the first new quote for it; a new
+    citation without a quote adds nothing to a page already cited."""
+    cited = {(e.source, e.quote) for e in old}
+    quotes = [e for e in new if e.source and e.quote and (e.source, e.quote) not in cited]
+    kept: list[Evidence] = []
+    for e in old:
+        better = next((q for q in quotes if q.source == e.source), None) if not e.quote else None
+        if better is not None:
+            quotes.remove(better)
+            kept.append(better)
+        else:
+            kept.append(e)
+    pages = {e.source for e in kept}
+    keys = {(e.source, e.quote) for e in kept}
+    for e in new:
+        if not e.source or (e.source, e.quote) in keys or (not e.quote and e.source in pages):
+            continue
+        kept.append(e)
+        keys.add((e.source, e.quote))
+        pages.add(e.source)
+    return tuple(kept)[:MAX_EVIDENCE]

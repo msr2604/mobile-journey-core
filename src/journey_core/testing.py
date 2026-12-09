@@ -83,6 +83,10 @@ ONBOARDED = "onboarded"           # the app's own flag: its first-launch screens
 class FakePhone:
     """A phone whose app is a handful of screens linked by taps.
 
+    It stands in for the phone interface the walker drives (`journey_walker.device.Device`),
+    which lives with the walker, not here: this package knows no phone. Typed loosely so it
+    needs no import of the walker.
+
     `onboarding`: the screen the app opens on while its first-launch screens are not done
     (the app's own setting ONBOARDED, kept in `prefs`, says they are). Clearing the app's
     data empties `prefs`, so they show again."""
