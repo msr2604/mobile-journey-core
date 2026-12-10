@@ -73,8 +73,9 @@ def test_a_recorder_makes_the_shots_folder(space: RunSpace) -> None:
 
 def test_a_screenshot_that_cannot_be_shrunk_is_saved_without_a_thumbnail(
         recorder: Recorder, space: RunSpace) -> None:
-    assert recorder.save_shot(7, PNG) == ("shots/0007.png", "")
-    assert (space.root / "shots/0007.png").read_bytes() == PNG
+    broken = b"\x89PNG\r\n\x1a\n" + b"\0" * 16      # a PNG's first bytes, then nothing
+    assert recorder.save_shot(7, broken) == ("shots/0007.png", "")
+    assert (space.root / "shots/0007.png").read_bytes() == broken
     assert not space.thumbs.exists()
 
 

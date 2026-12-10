@@ -7,6 +7,9 @@ Fixes from a review. Nothing public was removed, so tools built on 0.1.0 keep wo
 - Research's site guard also refuses copies of a blocked page: an address carried in the
   query or fragment (`?u=https://github.com/...`, percent-encoded too) and Google
   Translate's `github-com.translate.goog` form. A mention like `?ref=github.com` still passes.
+- `testing.PNG` is a real picture (a blank white 1080 by 2400 screen), not a PNG header
+  with nothing after it, so checks that read pixels see a screen, not a broken file. The
+  fake phone shows `testing.DARK_PNG`, near black, while its night mode is on.
 - Shrinking a screenshot with `sips` (no Pillow) never makes a small one bigger.
 - A damaged `book.json` gives a plain `ConfigError` naming what is wrong, not a
   `KeyError`. The file now carries `"schema": 1`; files without it still read.

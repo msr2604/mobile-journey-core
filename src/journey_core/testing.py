@@ -2,6 +2,8 @@
 that is a small state machine. Tests use these instead of mocks, so they read like the
 real thing."""
 
+import struct
+import zlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -11,7 +13,21 @@ from journey_core.errors import LLMError
 from journey_core.llm import Reply, Request
 from journey_core.screen import Element, Observation
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 16
+
+def _blank_png(width: int, height: int, shade: int) -> bytes:
+    """A real PNG of one grey `shade`, made without Pillow: a check that reads its pixels
+    sees a blank screen, never a file it cannot open."""
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (struct.pack(">I", len(data)) + kind + data
+                + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF))
+    rows = (b"\0" + bytes([shade]) * 3 * width) * height
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
+
+
+PNG = _blank_png(1080, 2400, 0xFF)       # a phone-sized screenshot: blank white, but real
+DARK_PNG = _blank_png(1080, 2400, 0x12)  # the same in night mode: near black
 KEYBOARD_TOP = 1500              # where the fake phone's keyboard begins, when it is up
 
 
@@ -124,7 +140,8 @@ class FakePhone:
     def observe(self, screenshot: bool = True) -> Observation:
         self.looks_with_picture += screenshot
         screen = self.screens[self.current]
-        return Observation(png=PNG if screenshot else b"", elements=tuple(screen.elements),
+        picture = DARK_PNG if self.night == "yes" else PNG
+        return Observation(png=picture if screenshot else b"", elements=tuple(screen.elements),
                            foreground=screen.foreground, size=(1080, 2400),
                            keyboard=self.keyboard,
                            keyboard_top=KEYBOARD_TOP if self.keyboard else 0,
