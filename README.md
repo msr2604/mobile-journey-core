@@ -106,6 +106,21 @@ llm = make_llm(backend_from(), "claude-sonnet-4-5", "medium")
 
 The key is never put on a command line and never written to a file by these tools.
 
+## 👋 Using it? Tell us
+
+If mobile-journey-core helped you, even once, please
+[say so with this short form](https://github.com/msr2604/mobile-journey-core/issues/new?template=using-this.yml).
+It takes a minute. Knowing who uses it, and what for, decides what gets built next. Tick
+the box and you are added to [ADOPTERS.md](https://github.com/msr2604/mobile-journey-core/blob/main/ADOPTERS.md).
+
+## 📚 How to cite
+
+If it helps your work, please cite it. GitHub's **Cite this repository** button (on the
+right of the repository page) gives the entry from
+[CITATION.cff](https://github.com/msr2604/mobile-journey-core/blob/main/CITATION.cff).
+
+Author: Mayuresh Raut ([ORCID 0009-0009-4209-4029](https://orcid.org/0009-0009-4209-4029)).
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under Apache-2.0; see [NOTICE](NOTICE).

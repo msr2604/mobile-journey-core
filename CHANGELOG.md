@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.1 (unreleased)
+## 0.1.1 (2026-12-09)
 
 - New: `journey_core.llm.backend_from()` and `make_llm()` pick between the Claude plan and
   the Anthropic API the same way for every tool (`--backend`, else `JOURNEY_BACKEND`,
