@@ -52,6 +52,11 @@ NO_ACCOUNT_NEEDED = re.compile(
     rf"\b(?:an?\s+)?(?:account|{_SIGN})"
     rf"|\b(?:account|{_SIGN})\b[^.;]{{0,30}}\b(?:not\s+(?:needed|required)|optional)\b"
     r"|\b(?:as\s+a\s+guest|guest\s+mode|signed[ -]out)\b")
+# ...unless it says the opposite: "cannot be done without an account", "no, this requires
+# one", "there is no way past the sign-in screen"
+ACCOUNT_NEEDED_AFTER_ALL = re.compile(
+    r"(?i)\b(?:cannot|can'?t|can\s+not|unable|impossible|no\s+way|requires?|must|only|"
+    r"blocked|gated|behind)\b")
 
 Clock = Callable[[], datetime]
 Sink = Callable[["Book", Event], None]
@@ -160,8 +165,13 @@ class Book:
             if keep is None or gone is None or keep_id == gone_id:
                 return False
             seen = (*keep.seen_by, *(s for s in gone.seen_by if s not in keep.seen_by))
-            self._put(keep.with_(seen_by=seen,
-                                 evidence=_merge_evidence(keep.evidence, gone.evidence)))
+            merged = keep.with_(seen_by=seen,
+                                evidence=_merge_evidence(keep.evidence, gone.evidence))
+            if merged == keep:
+                return False
+            self._put(merged)
+            self._emit("consolidate", "updated", keep_id, keep.name,
+                       {"absorbed": gone_id})     # saved now, not with a later change
             return True
 
     def set_checks(self, journey_id: str, results: dict[tuple[str, str], Checked],
@@ -351,7 +361,9 @@ class Book:
             changes["needs_account"] = True
             if j.status in (Status.PROPOSED, Status.WALKING):
                 changes |= {"status": Status.OUT_OF_SCOPE, "outcome": "needs a signed-in account"}
-        elif op.needs_account is False and j.needs_account and NO_ACCOUNT_NEEDED.search(op.reason):
+        elif (op.needs_account is False and j.needs_account
+              and NO_ACCOUNT_NEEDED.search(op.reason)
+              and not ACCOUNT_NEEDED_AFTER_ALL.search(op.reason)):
             changes["needs_account"] = False
             if j.status is Status.OUT_OF_SCOPE:
                 changes |= {"status": Status.PROPOSED, "outcome": ""}
@@ -444,6 +456,12 @@ class Book:
                 what = f"no {err}" if isinstance(err, KeyError) else str(err)
                 raise ConfigError(f"journey {name} in this list cannot be read ({what}): fix "
                                   "it, or move the list away to start a new one") from err
+        seen: set[str] = set()
+        for j in read:
+            if j.id in seen:
+                raise ConfigError(f"journey {j.id} is in this list twice: keep one, or move "
+                                  "the list away to start a new one")
+            seen.add(j.id)
         try:
             seq = int(raw.get("seq", 0))
         except (TypeError, ValueError) as err:

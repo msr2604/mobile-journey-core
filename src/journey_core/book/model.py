@@ -1,5 +1,6 @@
 """What a user journey is. Plain immutable data; no I/O, no model calls."""
 
+import math
 import re
 from dataclasses import asdict, dataclass, field, fields, replace
 from enum import StrEnum
@@ -159,28 +160,28 @@ class Journey:
         """A saved journey. Raises KeyError, ValueError or TypeError when it is damaged;
         `Book.from_dict` says which journey, plainly."""
         return cls(
-            id=raw["id"],
-            name=raw["name"],
-            goal=raw.get("goal", ""),
+            id=_text(raw, "id", required=True),
+            name=_text(raw, "name", required=True),
+            goal=_text(raw, "goal"),
             steps=_texts(raw.get("steps", ()), "steps"),
             importance=clamp01(raw.get("importance", 0.0)),
             origin=Origin(raw.get("origin", Origin.RESEARCH)),
             status=Status(raw.get("status", Status.PROPOSED)),
             needs_account=bool(raw.get("needs_account", False)),
-            evidence=tuple(_evidence(e) for e in raw.get("evidence", ())),
-            shots=tuple(_shot(s) for s in raw.get("shots", ())),
-            outcome=raw.get("outcome", ""),
-            run_id=raw.get("run_id", ""),
-            updated_at=raw.get("updated_at", ""),
-            done_when=raw.get("done_when", ""),
+            evidence=tuple(_evidence(e) for e in _list(raw, "evidence")),
+            shots=tuple(_shot(s) for s in _list(raw, "shots")),
+            outcome=_text(raw, "outcome"),
+            run_id=_text(raw, "run_id"),
+            updated_at=_text(raw, "updated_at"),
+            done_when=_text(raw, "done_when"),
             seen_by=_texts(raw.get("seen_by", ()), "seen_by"),
-            stopped_by=raw.get("stopped_by", ""),
-            stop_note=raw.get("stop_note", ""),
-            check=raw.get("check", ""),
-            needs_first=raw.get("needs_first", ""),
-            app_note=raw.get("app_note", ""),
+            stopped_by=_text(raw, "stopped_by"),
+            stop_note=_text(raw, "stop_note"),
+            check=_text(raw, "check"),
+            needs_first=_text(raw, "needs_first"),
+            app_note=_text(raw, "app_note"),
             conditions=conditions_of(raw.get("conditions", ())),
-            entry_point=raw.get("entry_point", ""),
+            entry_point=_text(raw, "entry_point"),
         )
 
 
@@ -203,12 +204,36 @@ class Event:
 _SHOT_FIELDS = frozenset(f.name for f in fields(Shot))
 
 
-def _shot(raw: dict[str, Any]) -> Shot:
+def _text(raw: dict[str, Any], key: str, required: bool = False) -> str:
+    """A saved text field. A number or a list where a text belongs is damage, said when the
+    list is read, not later when the journey is changed."""
+    if key not in raw:
+        if required:
+            raise KeyError(key)
+        return ""
+    value = raw[key]
+    if not isinstance(value, str) or (required and not value.strip()):
+        raise TypeError(f"{key} must be a text, not {value!r:.60}")
+    return value
+
+
+def _list(raw: dict[str, Any], key: str) -> list[Any]:
+    value = raw.get(key, [])
+    if not isinstance(value, list | tuple):
+        raise TypeError(f"{key} must be a list, not {value!r:.60}")
+    return list(value)
+
+
+def _shot(raw: Any) -> Shot:
     """A saved screenshot entry; a field a newer journey added (`variants`...) is left out."""
+    if not isinstance(raw, dict):
+        raise TypeError(f"a shot must be an object, not {raw!r:.60}")
     return Shot(**{k: v for k, v in raw.items() if k in _SHOT_FIELDS})
 
 
-def _evidence(raw: dict[str, Any]) -> Evidence:
+def _evidence(raw: Any) -> Evidence:
+    if not isinstance(raw, dict):
+        raise TypeError(f"evidence must be an object, not {raw!r:.60}")
     return Evidence(note=raw.get("note", ""), source=raw.get("source", ""),
                     quote=raw.get("quote", ""), page_date=raw.get("page_date", ""),
                     platform=raw.get("platform", ""), checked=Checked(raw.get("checked", "")))
@@ -238,10 +263,14 @@ def name_key(name: str) -> str:
 
 
 def clamp01(value: Any) -> float:
+    """A number between 0 and 1. Anything else (a text, true/false, NaN) is 0."""
+    if isinstance(value, bool):
+        return 0.0
     try:
-        return max(0.0, min(1.0, float(value)))
+        number = float(value)
     except (TypeError, ValueError):
         return 0.0
+    return max(0.0, min(1.0, number)) if math.isfinite(number) else 0.0
 
 
 def _texts(raw: Any, name: str) -> tuple[str, ...]:

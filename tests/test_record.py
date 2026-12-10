@@ -114,7 +114,8 @@ def test_a_variant_is_saved_beside_the_step_under_a_safe_name(
 
 
 @pytest.mark.parametrize(("name", "slug"), [("dark", "dark"), ("large text/200%", "large-text-200"),
-                                            ("../../etc", "..-..-etc"), ("font_1.3", "font_1.3")])
+                                            ("../../etc", "etc"), ("font_1.3", "font_1-3"),
+                                            ("font=1.3x", "font-1-3x"), ("200%", "v-200")])
 def test_a_variant_name_cannot_leave_the_shots_folder(recorder: Recorder, name: str,
                                                       slug: str) -> None:
     saved = recorder.save_variant(1, name, look())

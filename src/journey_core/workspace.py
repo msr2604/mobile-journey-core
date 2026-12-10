@@ -37,7 +37,7 @@ WALKS, RUNS, SHOTS, THUMBS = "walks", "runs", "shots", "thumbs"
 # so ".." cannot be asked for.
 FOLDER = r"[\w-][\w.-]*"
 SHOT_PATH = (rf"([\w-]+)/({'|'.join(p.value for p in Platform)})/(?:{WALKS}/({FOLDER})/)?"
-             rf"{RUNS}/({FOLDER})/{SHOTS}/(\d{{1,6}})(?:\.([a-z][\w-]{{0,40}}))?\.(png|jpg)$")
+             rf"{RUNS}/({FOLDER})/{SHOTS}/(\d{{1,6}})(?:\.([a-z][\w-]{{0,40}}))?\.(png|jpg)\Z")
 
 
 def folder_name(name: str, what: str) -> str:
@@ -188,10 +188,12 @@ class Workspace:
         return self.home / "apps.toml"
 
     def checkout(self, repo: str) -> Path:
-        """Where `repo` is cloned: a folder named after its address, without the scheme
-        or any user name or token in it ("owner/name" -> "owner_name")."""
-        address = re.sub(r"^[a-z+]+://", "", repo)
-        address = re.sub(r"^[^/@]+@", "", address).removesuffix(".git")
+        """Where `repo` is cloned: a folder named after its address, without the scheme,
+        any user name or token, or a query ("owner/name" -> "owner_name"). The names are
+        kept as they were, so a repository cloned before stays where it is."""
+        address = re.sub(r"^[a-z+]+://", "", repo.strip(), flags=re.IGNORECASE)
+        address = re.sub(r"^[^/@]+@", "", address)
+        address = re.split(r"[?#]", address, maxsplit=1)[0].rstrip("/").removesuffix(".git")
         name = re.sub(r"[^\w.-]+", "_", address).strip("_")
         if name.strip(".") == "":     # "..", "." or nothing would name sources/ or above it
             name = f"_{name}"

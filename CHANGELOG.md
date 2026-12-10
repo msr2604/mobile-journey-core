@@ -4,6 +4,29 @@
 
 Fixes from a review. Nothing public was removed, so tools built on 0.1.0 keep working.
 
+From a third review:
+
+- "No account needed" is read the right way round: "cannot be done without an account",
+  "no, this requires an account" and "no way past the sign-in screen" keep a journey out
+  of scope.
+- If the event log cannot be written, `book.json` is put back as it was, so the list on
+  disk, the book in memory and the log's numbers agree.
+- A damaged `book.json` is a plain error when it is read: evidence or shots that are not
+  objects, a name or other text field that is a number, an empty id or name, and two
+  journeys with one id. `BookStore.open` refuses a list of another app or platform.
+- The plan's limit printed as plain text stops the run; an answer that only mentions a
+  "limit reached" (an app's download limit) is an answer.
+- Variant screenshots are named as the dashboard serves them (`font=1.3x` ->
+  `font-1-3x`), and `SHOT_PATH` no longer accepts a trailing newline.
+- `Workspace.checkout` leaves a query or fragment out of the folder name.
+- `Book.absorb` saves and logs the merge at once.
+- The API backend blocks archive, translation and reader copy services whole while any
+  site is blocked (it cannot run the plan's hook, which looks inside the address).
+- `read_shot`, `read_tree` and `read_probe` never read a file outside the run folder.
+- `importance` NaN, infinity or true counts as 0. `PGPASSWORD`, `SECRETKEY` and other
+  run-together secret names are kept from the model call. `read_events` reads the end of
+  the log, not all of it (a limit of 0 still reads all).
+
 - Research's site guard also refuses copies of a blocked page: an address carried in the
   query or fragment (`?u=https://github.com/...`, percent-encoded too) and Google
   Translate's `github-com.translate.goog` form. A mention like `?ref=github.com` still passes.

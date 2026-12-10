@@ -46,7 +46,9 @@ HOOK_TIMEOUT_S = 30
 # of the name, between underscores, says so: GITHUB_TOKEN, AWS_SECRET_ACCESS_KEY, APIKEY,
 # but not MONKEY_BUSINESS or TOKENIZERS_PARALLELISM.
 SECRET_NAME = re.compile(r"(?i)(?:^|_)(?:(?:API)?KEY|TOKEN|SECRET|PASSWORD|PASSWD|PASS|PAT|"
-                         r"CREDENTIALS?|AUTH)(?:_|$)")
+                         r"CREDENTIALS?|AUTH)(?:_|$)"
+                         # or a name that ends in one, run together: PGPASSWORD, SECRETKEY
+                         r"|(?:PASSWORD|PASSWD|SECRET|SECRETKEY|TOKEN|APIKEY|ACCESSKEY)$")
 # Claude Code's own variables that only say where its settings live; kept, or a custom
 # config folder would look signed out
 KEEP = frozenset({"CLAUDE_CONFIG_DIR"})
@@ -238,6 +240,8 @@ def parse_result(done: "subprocess.CompletedProcess[str]") -> tuple[dict[str, An
             not isinstance(record, dict) or record.get("type", "result") != "result"):
         record = _stream_result(out)             # stream-json: one event per line
         if record is None:
+            if _is_limit(out):                   # some versions print the limit as text
+                raise PlanLimitError(f"Claude plan limit: {out[:200]}")
             raise LLMError(f"claude gave no JSON result: {out[:200]!r}")
     if isinstance(record, list):         # some versions print the whole message list
         record = next((r for r in reversed(record)
@@ -272,14 +276,16 @@ def _json_in(text: str) -> Any:
         return json.loads(text)
     except json.JSONDecodeError:
         pass
-    if _is_limit(text):
-        raise PlanLimitError(f"Claude plan limit: {text[:200]}")
     start, end = text.find("{"), text.rfind("}")
     if 0 <= start < end:
         try:
             return json.loads(text[start:end + 1])
         except json.JSONDecodeError:
             pass
+    # only an answer with no JSON in it can be the limit message: an answer that talks about
+    # an app's "download limit reached" is still an answer
+    if _is_limit(text):
+        raise PlanLimitError(f"Claude plan limit: {text[:200]}")
     raise LLMError(f"the answer is not JSON: {text[:200]!r}")
 
 

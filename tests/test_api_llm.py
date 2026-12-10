@@ -99,7 +99,12 @@ def test_research_gets_web_search_and_fetch_with_the_blocked_sites() -> None:
     model(client).ask(Request("s", "p", SCHEMA, web=True, blocked_domains=("github.com",)))
     tools = client.sent[0]["tools"]
     assert [t["name"] for t in tools] == ["web_search", "web_fetch"]
-    assert all(t["blocked_domains"] == ["github.com"] for t in tools)
+    # a copy of a blocked page is blocked too: the API cannot look inside the address
+    assert all(t["blocked_domains"][0] == "github.com" for t in tools)
+    assert all("web.archive.org" in t["blocked_domains"] for t in tools)
+    client = FakeClient(answer({"answer": "ok"}))
+    model(client).ask(Request("s", "p", SCHEMA, web=True))
+    assert all("blocked_domains" not in t for t in client.sent[0]["tools"])
 
 
 def test_web_and_screenshots_cannot_be_combined() -> None:

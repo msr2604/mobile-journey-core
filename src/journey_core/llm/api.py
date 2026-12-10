@@ -9,7 +9,10 @@ Each call is one Messages request, boxed in the same way as a plan call:
 
 - the answer is constrained to the request's JSON schema (structured outputs)
 - tools only when the request needs them: Anthropic's own web search and fetch for
-  research (blocked sites passed along), nothing at all for a screenshot call
+  research, nothing at all for a screenshot call. Blocked sites are passed along. The API
+  cannot run the plan's fetch hook, which lets archive, translation and reader copies of
+  other sites through and stops only those of a blocked site; here, while any site is
+  blocked, those copy services are blocked whole (MIRRORS), which is stricter
 - screenshots go inside the message, shrunk as for the plan
 - the system prompt is cached, so the hundreds of explorer moves pay for it once
 
@@ -39,6 +42,11 @@ _UNPRICED: set[str] = set()       # models already logged as having no known pri
 MAX_TOKENS = 64_000              # streamed, so a long research answer is never cut short
 MAX_CONTINUATIONS = 5            # resumes of a web search loop the server paused
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+# services that serve a copy of another site's page: the plan's hook lets them through for
+# sites that are not blocked; the API cannot look inside the address, so it blocks them whole
+MIRRORS = ("web.archive.org", "archive.org", "archive.ph", "archive.is", "archive.today",
+           "translate.goog", "translate.google.com", "translate.googleusercontent.com",
+           "r.jina.ai", "12ft.io")
 # (input, output, cache read) in dollars per million tokens; cache writes cost 1.25x input.
 PRICES: dict[str, tuple[float, float, float]] = {
     "claude-opus-5-5": (4.0, 20.0, 0.20),
@@ -122,6 +130,8 @@ class AnthropicAPILLM:
         }
         if request.web:
             blocked = list(request.blocked_domains)
+            if blocked:                  # a copy of a blocked page is the blocked page
+                blocked += [m for m in MIRRORS if m not in blocked]
             params["tools"] = [
                 {"type": "web_search_20260209", "name": "web_search",
                  **({"blocked_domains": blocked} if blocked else {})},

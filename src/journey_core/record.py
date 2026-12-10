@@ -133,7 +133,7 @@ class Recorder:
         picture is kept for a person to look at, and never judged). `frame`: the frame of
         the screen it is a picture of (journey_core.screen.frame_of). Returns the two files,
         `same` and `frame`."""
-        slug = re.sub(r"[^\w.-]+", "-", name).strip("-")
+        slug = variant_slug(name)
         shot, tree = f"shots/{seq:04d}.{slug}.png", f"shots/{seq:04d}.{slug}.json"
         (self._space.root / shot).write_bytes(obs.png)
         write_json(self._space.root / tree, screen_to_dict(obs))
@@ -146,7 +146,10 @@ class Recorder:
         return name
 
     def read_shot(self, file: str) -> bytes:
-        return (self._space.root / file).read_bytes()
+        path = _inside(self._space.root, file)
+        if path is None:
+            raise FileNotFoundError(f"{file!r} is not in the run folder")
+        return path.read_bytes()
 
     def log_step(self, step: Step) -> None:
         with self._space.steps.open("a", encoding="utf-8") as f:
@@ -154,6 +157,25 @@ class Recorder:
 
     def save_run(self, record: RunRecord) -> None:
         write_json(self._space.meta, {"schema": RUN_SCHEMA, **asdict(record)})
+
+
+def variant_slug(name: str) -> str:
+    """A variant's name as its files are named, in the form the dashboard serves
+    (journey_core.workspace.SHOT_PATH): lower case, starting with a letter, only letters,
+    digits, "_" and "-" ("font=1.3x" -> "font-1-3x")."""
+    slug = re.sub(r"[^a-z0-9_-]+", "-", name.lower()).strip("-")
+    if not slug[:1].isalpha():
+        slug = f"v-{slug}".rstrip("-")
+    return slug[:41].rstrip("-")
+
+
+def _inside(root: Path, file: str) -> Path | None:
+    """`file` in the run folder, or None for a path that leads out of it (`../`, an absolute
+    path, a link): a file named in a step log is never read from elsewhere."""
+    if not file:
+        return None
+    path = (root / file).resolve()
+    return path if path.is_relative_to(root.resolve()) else None
 
 
 def screen_reads(seconds: Iterable[float]) -> dict[str, Any] | None:
@@ -174,8 +196,8 @@ def step_reads(steps: Sequence[Mapping[str, Any]]) -> list[float]:
 
 def read_tree(space: RunSpace, file: str) -> Observation | None:
     """A screen saved by `save_tree` (without its picture), or None when there is none."""
-    path = space.root / file
-    if not file or not path.exists():
+    path = _inside(space.root, file)
+    if path is None or not path.exists():
         return None
     try:
         return screen_from_dict(json.loads(path.read_text(encoding="utf-8")))
@@ -185,8 +207,8 @@ def read_tree(space: RunSpace, file: str) -> Observation | None:
 
 def read_probe(space: RunSpace, file: str) -> dict[str, Any]:
     """What the probes found on a step's screen ({} when they did not run there)."""
-    path = space.root / file
-    if not file or not path.exists():
+    path = _inside(space.root, file)
+    if path is None or not path.exists():
         return {}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))

@@ -19,7 +19,7 @@ from typing import IO, Any, Self
 from journey_core.book.book import Book, Clock, utc_now
 from journey_core.book.model import Event
 from journey_core.errors import ConfigError
-from journey_core.files import write_json
+from journey_core.files import write_atomic, write_json
 from journey_core.workspace import AppSpace
 
 
@@ -55,10 +55,19 @@ class BookStore:
         """The saved book (or a new empty one), wired so every change is saved at once.
         Raises ConfigError when another process already has this app open."""
         self._take_lock()
-        if self._space.book.exists():
-            return Book.from_dict(_parsed(self._space.book), clock=self._clock,
+        if not self._space.book.exists():
+            return Book(app_id, platform, clock=self._clock, sink=self._persist)
+        try:
+            book = Book.from_dict(_parsed(self._space.book), clock=self._clock,
                                   sink=self._persist)
-        return Book(app_id, platform, clock=self._clock, sink=self._persist)
+            if (book.app_id, book.platform) != (app_id, platform):
+                raise ConfigError(
+                    f"{self._space.book} is for {book.app_id} on {book.platform}, not "
+                    f"{app_id} on {platform}: it was moved or copied here")
+        except BaseException:
+            self.close()
+            raise
+        return book
 
     def close(self) -> None:
         if self._lock is not None:
@@ -88,10 +97,21 @@ class BookStore:
         self._lock = handle
 
     def _persist(self, book: Book, event: Event) -> None:
-        write_json(self._space.book, book.to_dict())
-        self._space.events.parent.mkdir(parents=True, exist_ok=True)
-        with self._space.events.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(event.to_dict(), ensure_ascii=False) + "\n")
+        """Save the list, then log the event. If the log cannot be written, the list on disk
+        is put back as it was, as the book puts back its memory: the two never disagree."""
+        path = self._space.book
+        before = path.read_text(encoding="utf-8") if path.exists() else None
+        write_json(path, book.to_dict())
+        try:
+            self._space.events.parent.mkdir(parents=True, exist_ok=True)
+            with self._space.events.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(event.to_dict(), ensure_ascii=False) + "\n")
+        except BaseException:
+            if before is None:
+                path.unlink(missing_ok=True)
+            else:
+                write_atomic(path, before)
+            raise
 
 
 def read_book(space: AppSpace) -> dict[str, Any] | None:
@@ -115,10 +135,11 @@ def _parsed(path: Path) -> dict[str, Any]:
 
 
 def read_events(space: AppSpace, limit: int = 50) -> list[dict[str, Any]]:
-    """The newest `limit` events, oldest first."""
+    """The newest `limit` events, oldest first; every event when `limit` is 0 or less."""
     if not space.events.exists():
         return []
-    lines = space.events.read_text(encoding="utf-8").splitlines()[-limit:]
+    lines = (_last_lines(space.events, limit) if limit > 0
+             else space.events.read_text(encoding="utf-8").splitlines())
     out = []
     for line in lines:
         try:
@@ -126,3 +147,19 @@ def read_events(space: AppSpace, limit: int = 50) -> list[dict[str, Any]]:
         except json.JSONDecodeError:
             continue                     # a line being written right now
     return out
+
+
+def _last_lines(path: Path, limit: int, chunk: int = 64 * 1024) -> list[str]:
+    """The last `limit` lines of a file, read from its end: a long log is not read whole
+    to show its newest events."""
+    with path.open("rb") as f:
+        f.seek(0, 2)
+        end = f.tell()
+        data = b""
+        while end > 0 and data.count(b"\n") <= limit:
+            start = max(0, end - chunk)
+            f.seek(start)
+            data = f.read(end - start) + data
+            end = start
+    lines = data.decode("utf-8", errors="replace").splitlines()
+    return lines[-limit:] if end == 0 else lines[1:][-limit:]   # the first may be cut
