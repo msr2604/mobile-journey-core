@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.2 (unreleased)
+
+- **Journey names in any script.** 0.1.1 kept the letters of other scripts but dropped the
+  marks that belong to them, so two Hindi or Thai names that differ by a vowel sign were
+  still taken for one journey. They are kept now. A name with no letter at all (only
+  emoji) is its own name, never an empty one.
+- **Ids for such names stay put.** A journey whose name has no Latin letter or digit used
+  to get "journey", "journey-2"... by the order it was added. It now gets "j-" and a short
+  fingerprint of its name, the same whenever the list is built.
+- **New: `journey_core.platform.uiautomator`.** Reads the file `adb shell uiautomator dump`
+  writes (`parse`, `screen_from_dump`), so any tool can judge a screen it did not capture.
+- **The API backend says what is missing at once.** `make_llm("api", ...)` raises a clear
+  error when Anthropic's library or the key is not there, before any work starts. Its
+  notes no longer call it stricter than the plan backend: it blocks a fixed list of copy
+  services, fewer than the plan's hook catches.
+- **Research does not fetch private addresses.** On the plan backend the fetch hook now
+  refuses loopback, private, link-local and local-only hosts, told from how they are
+  written (nothing is looked up).
+- An event whose text holds an unusual line-ending character is no longer lost when the
+  log is read back.
+- A screenshot sent as it came is labelled as what it is (a small JPEG was labelled PNG).
+- `name_key` is exported from `journey_core.book`.
+
 ## 0.1.1 (2026-12-09)
 
 - New: `journey_core.llm.backend_from()` and `make_llm()` pick between the Claude plan and

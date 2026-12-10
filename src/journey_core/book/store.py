@@ -139,7 +139,7 @@ def read_events(space: AppSpace, limit: int = 50) -> list[dict[str, Any]]:
     if not space.events.exists():
         return []
     lines = (_last_lines(space.events, limit) if limit > 0
-             else space.events.read_text(encoding="utf-8").splitlines())
+             else space.events.read_text(encoding="utf-8").split("\n"))
     out = []
     for line in lines:
         try:
@@ -161,5 +161,6 @@ def _last_lines(path: Path, limit: int, chunk: int = 64 * 1024) -> list[str]:
             f.seek(start)
             data = f.read(end - start) + data
             end = start
-    lines = data.decode("utf-8", errors="replace").splitlines()
+    # split on "\n" only: other line-ending characters can be inside an event's text
+    lines = [x for x in data.decode("utf-8", errors="replace").split("\n") if x.strip()]
     return lines[-limit:] if end == 0 else lines[1:][-limit:]   # the first may be cut

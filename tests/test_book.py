@@ -460,7 +460,38 @@ def test_a_failed_write_leaves_the_old_file_and_no_temp(tmp_path: Path,
 
 def test_names_in_other_scripts_are_not_all_one_journey() -> None:
     assert name_key("खोजें") != name_key("सेटिंग्स")
+    assert name_key("खोलें") != name_key("खेलें")          # they differ by a vowel sign only
+    assert name_key("กิน") != name_key("กัน")
+    assert name_key("😀") != name_key("🎉")                # no letter at all: still two names
+    assert name_key("😀")
     assert name_key("検索") == name_key(" 検索 ")
     assert name_key("検索")
     assert name_key("Search & Read") == name_key("search and read")
     assert name_key("Café  menu!") == name_key("café menu")
+
+
+def test_journeys_named_in_another_script_stay_apart_and_keep_their_ids(
+        tmp_path: Path) -> None:
+    def add(name: str) -> JourneyOp:
+        return parse_ops([{"op": "add", "id": "", "name": name, "goal": "g", "steps": ["s"],
+                           "importance": 0.5, "needs_account": False, "reason": "r",
+                           "sources": []}])[0]
+
+    def ids(names: list[str], folder: str) -> dict[str, str]:
+        book = BookStore(AppSpace(tmp_path / folder)).open("demo", "android")
+        for name in names:
+            assert book.apply(add(name), "test", Origin.RESEARCH) is not None
+        return {j.name: j.id for j in book.journeys}
+
+    first = ids(["खोलें", "खेलें", "検索"], "a")
+    assert len(set(first.values())) == 3                     # three journeys, not one
+    assert ids(["検索", "खेलें", "खोलें"], "b") == first       # the same ids in any order
+
+
+def test_an_event_keeps_its_line_whatever_characters_it_holds(tmp_path: Path) -> None:
+    space = AppSpace(tmp_path)
+    book = BookStore(space).open("demo", "android")
+    for n in range(4):
+        book.set_phase("research", f"line {n} with a \u2028 separator and a \u0085 one")
+    assert len(read_events(space, 0)) == 4
+    assert len(read_events(space, 3)) == 3

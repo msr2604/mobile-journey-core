@@ -471,7 +471,14 @@ def test_each_backend_gives_its_own_adapter() -> None:
     plan = make_llm("plan", "m", "low", image_max_side=512, runner=lambda *a, **k: None)
     assert isinstance(plan, ClaudeCodeLLM)
     assert plan.image_max_side == 512
-    api = make_llm("api", "m", "low")
-    assert isinstance(api, AnthropicAPILLM)        # no key is needed to build it
     with pytest.raises(ConfigError):
         make_llm("local", "m", "low")
+
+
+def test_the_api_backend_says_what_is_missing_before_any_work_starts(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(AnthropicAPILLM, "status", lambda self: (False, "set ANTHROPIC_API_KEY"))
+    with pytest.raises(ConfigError, match="ANTHROPIC_API_KEY"):
+        make_llm("api", "m", "low")
+    monkeypatch.setattr(AnthropicAPILLM, "status", lambda self: (True, "ready"))
+    assert isinstance(make_llm("api", "m", "low"), AnthropicAPILLM)

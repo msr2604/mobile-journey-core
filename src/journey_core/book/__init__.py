@@ -16,6 +16,7 @@ from journey_core.book.model import (
     Shot,
     Status,
     Stopped,
+    name_key,
 )
 from journey_core.book.ops import OPS_SCHEMA, JourneyOp, parse_ops
 from journey_core.book.store import BookStore, read_book, read_events
@@ -38,6 +39,7 @@ __all__ = [
     "Status",
     "Stopped",
     "check_ids",
+    "name_key",
     "parse_ops",
     "read_book",
     "read_events",

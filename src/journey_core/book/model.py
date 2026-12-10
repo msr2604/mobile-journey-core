@@ -1,5 +1,6 @@
 """What a user journey is. Plain immutable data; no I/O, no model calls."""
 
+import hashlib
 import math
 import re
 import unicodedata
@@ -253,19 +254,24 @@ _SLUG = re.compile(r"[^a-z0-9]+")
 
 
 def slugify(name: str, limit: int = 48) -> str:
+    """An id made from a name: lower-case Latin letters and digits, joined by "-". A name
+    with none of those (another script, only emoji) gets "j-" and a short fingerprint of
+    the name, so its id is the same whenever and in whatever order the list is built."""
     slug = _SLUG.sub("-", name.lower()).strip("-")
-    return slug[:limit].rstrip("-") or "journey"
-
-
-_NOT_A_WORD = re.compile(r"[\W_]+")             # letters and digits of any script are kept
+    if slug:
+        return slug[:limit].rstrip("-")
+    return "j-" + hashlib.sha256(name_key(name).encode("utf-8")).hexdigest()[:10]
 
 
 def name_key(name: str) -> str:
     """Two names with the same key are the same journey (case, spacing, punctuation, and
-    "&" for "and"). Names in any script keep their letters: two different names written
-    in Hindi or Japanese are two journeys, not one with an empty key."""
+    "&" for "and"). Names in any script keep their letters, and the marks that belong to a
+    letter (the vowel signs of Hindi or Thai): two different names are two journeys. A
+    name with no letter or digit at all (only emoji) is its own key, never an empty one."""
     folded = unicodedata.normalize("NFKC", name).casefold().replace("&", " and ")
-    return _NOT_A_WORD.sub(" ", folded).strip()
+    kept = "".join(c if c.isalnum() or unicodedata.category(c)[0] == "M" else " "
+                   for c in folded)
+    return " ".join(kept.split()) or " ".join(folded.split())
 
 
 def clamp01(value: Any) -> float:

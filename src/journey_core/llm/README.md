@@ -27,11 +27,13 @@ print(reply.data["colour"], reply.cost_usd)
 | Backend | `ClaudeCodeLLM` (default) | `AnthropicAPILLM` (opt-in) |
 |---|---|---|
 | Uses | Claude Code on a Claude plan | the Anthropic API, billed per call |
-| Turn on | nothing | build `AnthropicAPILLM` yourself, with `ANTHROPIC_API_KEY` set and `pip install "mobile-journey-core[api]"` |
+| Turn on | nothing | `--backend api` on a tool (or `JOURNEY_BACKEND=api`), with `ANTHROPIC_API_KEY` set and `pip install "mobile-journey-core[api]"` |
 
-Each call is boxed in: none of your settings or memory are loaded, a move of the agent
-gets no tools at all, and only research may search the web, never on a blocked site.
-Nothing here switches to the API by itself.
+On both backends a move of the agent gets no tools at all, and only research may search
+the web, never on a blocked site. On the plan backend each call is also boxed in: none of
+your Claude Code settings or memory are loaded and the environment is scrubbed of keys.
+The API backend is used only when you ask for it; it is new and tested against a
+stand-in for the API, not yet in daily use.
 
 ## Inside
 

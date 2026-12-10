@@ -1,8 +1,8 @@
 """Model calls through the Anthropic API, for people without a Claude plan.
 
-Opt-in only: a tool builds `AnthropicAPILLM` itself, when its user asks for it. Every call
-is billed to the API key's account, which is why the default stays the Claude plan
-(journey_core.llm.claude_code) and why this adapter never starts by itself. Needs the SDK:
+Opt-in only: it is used when a person asks for it (`--backend api`, or JOURNEY_BACKEND=api;
+journey_core.llm.backend). Every call is billed to the API key's account, which is why the
+default stays the Claude plan (journey_core.llm.claude_code). Needs the SDK:
 `pip install "mobile-journey-core[api]"`.
 
 Each call is one Messages request, boxed in the same way as a plan call:
@@ -10,9 +10,10 @@ Each call is one Messages request, boxed in the same way as a plan call:
 - the answer is constrained to the request's JSON schema (structured outputs)
 - tools only when the request needs them: Anthropic's own web search and fetch for
   research, nothing at all for a screenshot call. Blocked sites are passed along. The API
-  cannot run the plan's fetch hook, which lets archive, translation and reader copies of
-  other sites through and stops only those of a blocked site; here, while any site is
-  blocked, those copy services are blocked whole (MIRRORS), which is stricter
+  cannot run the plan's fetch hook, which looks at every address before it is fetched;
+  here a fixed list of archive, translation and reader services is blocked whole while
+  any site is blocked (MIRRORS). That list is shorter than what the hook catches, so a
+  copy of a blocked site on a service not listed can be read on this backend
 - screenshots go inside the message, shrunk as for the plan
 - the system prompt is cached, so the hundreds of explorer moves pay for it once
 

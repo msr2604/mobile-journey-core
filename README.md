@@ -41,18 +41,19 @@ next. That folder is the standard input:
 
 | Part | What it holds |
 |---|---|
-| [`screen`](src/journey_core/screen.py) | `Element` and `Observation`: one screen, as plain data |
-| [`platform/`](src/journey_core/platform/README.md) | what differs from Android to iOS: system packages, kinds of control |
-| [`llm/`](src/journey_core/llm/README.md) | a model behind one tiny interface: a request in, an answer matching a JSON schema out |
-| [`book/`](src/journey_core/book/README.md) | the journey list: journeys, the changes made to them, and its file |
-| [`workspace`](src/journey_core/workspace.py) | the folder layout above, in one place |
-| [`record`](src/journey_core/record.py) | the step log of one walk: written by the walker, read by everyone else |
-| [`catalog`](src/journey_core/catalog.py) | what an app is: ids, store packages, source repositories (`[[app]]` TOML) |
-| [`imaging`](src/journey_core/imaging.py), [`stopping`](src/journey_core/stopping.py), [`errors`](src/journey_core/errors.py) | picture shrinking, "stop when nothing new turns up", one error tree |
-| [`testing`](src/journey_core/testing.py) | stand-ins for tests: a scripted model, a hand-moved clock, a pretend phone |
+| [`screen`](https://github.com/msr2604/mobile-journey-core/blob/main/src/journey_core/screen.py) | `Element` and `Observation`: one screen, as plain data |
+| [`platform/`](https://github.com/msr2604/mobile-journey-core/blob/main/src/journey_core/platform/README.md) | what differs from Android to iOS: system packages, kinds of control |
+| [`llm/`](https://github.com/msr2604/mobile-journey-core/blob/main/src/journey_core/llm/README.md) | a model behind one tiny interface: a request in, an answer matching a JSON schema out |
+| [`book/`](https://github.com/msr2604/mobile-journey-core/blob/main/src/journey_core/book/README.md) | the journey list: journeys, the changes made to them, and its file |
+| [`workspace`](https://github.com/msr2604/mobile-journey-core/blob/main/src/journey_core/workspace.py) | the folder layout above, in one place |
+| [`record`](https://github.com/msr2604/mobile-journey-core/blob/main/src/journey_core/record.py) | the step log of one walk: written by the walker, read by everyone else |
+| [`catalog`](https://github.com/msr2604/mobile-journey-core/blob/main/src/journey_core/catalog.py) | what an app is: ids, store packages, source repositories (`[[app]]` TOML) |
+| [`imaging`](https://github.com/msr2604/mobile-journey-core/blob/main/src/journey_core/imaging.py), [`stopping`](https://github.com/msr2604/mobile-journey-core/blob/main/src/journey_core/stopping.py), [`errors`](https://github.com/msr2604/mobile-journey-core/blob/main/src/journey_core/errors.py) | picture shrinking, "stop when nothing new turns up", one error tree |
+| [`platform/uiautomator`](https://github.com/msr2604/mobile-journey-core/blob/main/src/journey_core/platform/uiautomator.py) | reads the file `adb shell uiautomator dump` writes into a screen any tool can judge |
+| [`testing`](https://github.com/msr2604/mobile-journey-core/blob/main/src/journey_core/testing.py) | stand-ins for tests: a scripted model, a hand-moved clock, a pretend phone |
 
 The rules between the parts are checked by a test, so they cannot quietly drift:
-[`tests/test_architecture.py`](tests/test_architecture.py).
+[`tests/test_architecture.py`](https://github.com/msr2604/mobile-journey-core/blob/main/tests/test_architecture.py).
 
 ## Use it from Python
 
@@ -95,13 +96,14 @@ pip install mobile-journey-core
 | `plan` (default) | The `claude` command, signed in with your Claude subscription | One person trying things out |
 | `api` | `pip install "mobile-journey-core[api]"` and your key in `ANTHROPIC_API_KEY` | Teams, CI, anything a personal subscription does not cover |
 
-Every tool in the family picks the same way: its `--backend` flag, else the
-`JOURNEY_BACKEND` environment variable, else `plan`. In code:
+Every tool in the family reads it the same way: its `--backend` flag where it has one,
+else the `JOURNEY_BACKEND` environment variable, else `plan`. The `api` backend is new:
+it is tested against a stand-in for the API and not yet in daily use. In code:
 
 ```python
 from journey_core.llm import backend_from, make_llm
 
-llm = make_llm(backend_from(), "claude-sonnet-4-5", "medium")
+llm = make_llm(backend_from(), "claude-opus-5-5", "medium")
 ```
 
 The key is never put on a command line and never written to a file by these tools.
@@ -123,5 +125,5 @@ Author: Mayuresh Raut ([ORCID 0009-0009-4209-4029](https://orcid.org/0009-0009-4
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under Apache-2.0; see [NOTICE](NOTICE).
+See [CONTRIBUTING.md](https://github.com/msr2604/mobile-journey-core/blob/main/CONTRIBUTING.md). Licensed under Apache-2.0; see [NOTICE](https://github.com/msr2604/mobile-journey-core/blob/main/NOTICE).
 Made by Mayuresh Raut.

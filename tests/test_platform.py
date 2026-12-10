@@ -15,6 +15,7 @@ from journey_core.platform import (
     Toolkit,
     UnknownPlatformError,
     profile_for,
+    uiautomator,
 )
 from journey_core.screen import Element, frame_of, kind_of
 from journey_core.testing import el
@@ -203,3 +204,29 @@ def test_a_profile_reads_frames_with_its_own_idea_of_an_own_id() -> None:
 def test_a_profile_falls_back_to_the_kind_of_screen_without_own_ids() -> None:
     page = screen("cite_note-1")
     assert ANDROID.frame_of(page) == kind_of(page)
+
+
+DUMP = """<?xml version='1.0' encoding='UTF-8'?>
+<hierarchy rotation="0">
+ <node index="0" text="" class="android.widget.FrameLayout" package="org.example.app"
+       clickable="false" enabled="true" bounds="[0,0][1080,2400]">
+  <node index="0" text="" class="android.widget.LinearLayout" package="org.example.app"
+        clickable="true" enabled="true" focusable="true" bounds="[0,200][1080,400]">
+   <node index="0" text="Saved places" class="android.widget.TextView"
+         package="org.example.app" clickable="false" enabled="true" bounds="[40,240][600,360]"/>
+  </node>
+  <node index="1" text="" hint="Search" class="android.widget.EditText"
+        package="org.example.app" clickable="true" enabled="true" bounds="[0,400][1080,560]"/>
+ </node>
+</hierarchy>"""
+
+
+def test_a_plain_android_dump_is_read_into_a_screen() -> None:
+    screen = uiautomator.screen_from_dump(DUMP, png=b"picture")
+    assert (screen.foreground, screen.size, screen.png) == (
+        "org.example.app", (1080, 2400), b"picture")
+    row = next(e for e in screen.elements if e.clickable and not e.editable)
+    assert row.label == "Saved places"                       # a row is named by its child's text
+    field = next(e for e in screen.elements if e.editable)
+    assert field.text == "Search"                            # an empty field shows its hint
+    assert uiautomator.screen_from_dump("not xml").elements == ()

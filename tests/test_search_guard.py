@@ -126,3 +126,15 @@ def test_anything_it_cannot_read_refuses_the_call(
         argv: list[str], stdin: str, monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str]) -> None:
     assert run(argv, stdin, monkeypatch, capsys) == (BLOCK, "")
+
+
+def test_research_does_not_fetch_addresses_that_are_not_public() -> None:
+    for url in ("http://127.0.0.1:8080/x", "http://192.168.1.5/", "http://169.254.169.254/x",
+                "http://2130706433/", "http://[::1]/", "http://localhost/",
+                "http://printer.local/", "http://intranet/wiki"):
+        answer = search_guard.decide({"tool_name": "WebFetch", "tool_input": {"url": url}}, [])
+        assert answer is not None, url
+        assert "not a public address" in str(answer), url
+    for url in ("https://en.wikipedia.org/wiki/Bus", "https://8.8.8.8/"):
+        event = {"tool_name": "WebFetch", "tool_input": {"url": url}}
+        assert search_guard.decide(event, []) is None
