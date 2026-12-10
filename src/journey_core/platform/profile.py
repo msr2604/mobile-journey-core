@@ -50,7 +50,6 @@ class PlatformProfile:
     system_ui: frozenset[str]                    # packages of the system's own UI
     permission_packages: frozenset[str]          # packages that ask for a permission
     dialog_ids: tuple[str, ...]                  # short ids of a dialog's own frame
-    has_back_button: bool                        # the system has a back button of its own
     back_action: str                             # what the agent's "back" is, in its words
 
     # ---- kinds of control, by the words of their class -------------------------------

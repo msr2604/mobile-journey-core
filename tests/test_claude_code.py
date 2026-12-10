@@ -12,7 +12,15 @@ from typing import Any
 import pytest
 
 from journey_core.errors import ConfigError, LLMError, PlanLimitError
-from journey_core.llm import ClaudeCodeLLM, Request, ask_with_retry, search_guard
+from journey_core.llm import (
+    AnthropicAPILLM,
+    ClaudeCodeLLM,
+    Request,
+    ask_with_retry,
+    backend_from,
+    make_llm,
+    search_guard,
+)
 from journey_core.llm.claude_code import GUARD, clean_env
 from journey_core.llm.images import for_model
 from journey_core.llm.port import RETRY_WAIT_S
@@ -448,3 +456,22 @@ def test_the_stable_part_of_the_prompt_goes_first_so_it_is_cached() -> None:
     runner = Runner(result({"answer": "ok"}))
     llm(runner).ask(Request("system", "question", SCHEMA, prefix="background"))
     assert runner.calls[1][1]["input"] == "background\n\nquestion"
+
+
+# ---- picking the backend ------------------------------------------------------------------
+def test_the_backend_is_the_flag_then_the_environment_then_the_plan() -> None:
+    assert backend_from(None, {}) == "plan"
+    assert backend_from(None, {"JOURNEY_BACKEND": "API "}) == "api"
+    assert backend_from("plan", {"JOURNEY_BACKEND": "api"}) == "plan"     # the flag wins
+    with pytest.raises(ConfigError, match="plan, api"):
+        backend_from("openai", {})
+
+
+def test_each_backend_gives_its_own_adapter() -> None:
+    plan = make_llm("plan", "m", "low", image_max_side=512, runner=lambda *a, **k: None)
+    assert isinstance(plan, ClaudeCodeLLM)
+    assert plan.image_max_side == 512
+    api = make_llm("api", "m", "low")
+    assert isinstance(api, AnthropicAPILLM)        # no key is needed to build it
+    with pytest.raises(ConfigError):
+        make_llm("local", "m", "low")

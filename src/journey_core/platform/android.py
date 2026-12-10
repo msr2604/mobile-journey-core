@@ -23,7 +23,6 @@ ANDROID = PlatformProfile(
                                    "com.android.permissioncontroller"}),
     dialog_ids=("parentPanel", "alertTitle", "buttonPanel", "design_bottom_sheet",
                 "touch_outside"),
-    has_back_button=True,
     back_action="the system back button.",
     scrollers=("ScrollView", "RecyclerView", "ListView", "GridView", "ViewPager"),
     # The words of Android widgets, and some that cross-platform toolkits use on Android

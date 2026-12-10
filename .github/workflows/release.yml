@@ -64,7 +64,7 @@ jobs:
         run: |
           python -m venv /tmp/built
           /tmp/built/bin/pip install --quiet dist/*.whl
-          cd /tmp && /tmp/built/bin/journey-core
+          cd /tmp && /tmp/built/bin/python -c "import journey_core.book, journey_core.llm, journey_core.platform, journey_core.record, journey_core.screen"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: dist

@@ -22,6 +22,7 @@ from journey_core.book import (
     write_json,
 )
 from journey_core.book.book import DEFAULT_IMPORTANCE
+from journey_core.book.model import name_key
 from journey_core.errors import ConfigError
 from journey_core.testing import FakeClock
 from journey_core.workspace import AppSpace
@@ -455,3 +456,11 @@ def test_a_failed_write_leaves_the_old_file_and_no_temp(tmp_path: Path,
         write_json(target, {"a": 2})
     assert json.loads(target.read_text(encoding="utf-8")) == {"a": 1}
     assert [p.name for p in tmp_path.iterdir()] == ["book.json"]
+
+
+def test_names_in_other_scripts_are_not_all_one_journey() -> None:
+    assert name_key("खोजें") != name_key("सेटिंग्स")
+    assert name_key("検索") == name_key(" 検索 ")
+    assert name_key("検索")
+    assert name_key("Search & Read") == name_key("search and read")
+    assert name_key("Café  menu!") == name_key("café menu")

@@ -2,6 +2,7 @@
 
 import math
 import re
+import unicodedata
 from dataclasses import asdict, dataclass, field, fields, replace
 from enum import StrEnum
 from typing import Any, Self
@@ -256,10 +257,15 @@ def slugify(name: str, limit: int = 48) -> str:
     return slug[:limit].rstrip("-") or "journey"
 
 
+_NOT_A_WORD = re.compile(r"[\W_]+")             # letters and digits of any script are kept
+
+
 def name_key(name: str) -> str:
     """Two names with the same key are the same journey (case, spacing, punctuation, and
-    "&" for "and")."""
-    return _SLUG.sub(" ", name.lower().replace("&", " and ")).strip()
+    "&" for "and"). Names in any script keep their letters: two different names written
+    in Hindi or Japanese are two journeys, not one with an empty key."""
+    folded = unicodedata.normalize("NFKC", name).casefold().replace("&", " and ")
+    return _NOT_A_WORD.sub(" ", folded).strip()
 
 
 def clamp01(value: Any) -> float:

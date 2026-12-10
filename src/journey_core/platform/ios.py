@@ -21,7 +21,6 @@ IOS = PlatformProfile(
     # a permission alert is drawn by SpringBoard: there, only "deny" is pressed
     permission_packages=frozenset({"com.apple.springboard"}),
     dialog_ids=(),                               # an alert is known by its type, not an id
-    has_back_button=False,
     back_action=("go back one screen. iOS has no system back button: this uses the app's "
                  "own back control, top left, or the swipe from the left edge."),
     scrollers=("ScrollView", "Table", "CollectionView"),

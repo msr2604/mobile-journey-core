@@ -6,7 +6,7 @@ Layers, lowest first. A part may use the parts listed for it and nothing else:
 - built on the base: `platform` (screen), `llm` (errors, imaging), `catalog` (errors)
 - the folder layout and the journey list: `workspace` (catalog), `book` (errors, files, workspace)
 - the record of one walk, step by step: `record` (files, imaging, screen, workspace)
-- edges: `testing` (stand-ins for tests), the package's `__init__` and `__main__`
+- edges: `testing` (stand-ins for tests) and the package's `__init__`
 """
 
 import ast
@@ -30,7 +30,6 @@ ALLOWED: dict[str, set[str]] = {
     "record": {"files", "imaging", "screen", "workspace"},
     "testing": {"errors", "llm", "screen"},
     "__init__": set(),
-    "__main__": {"__init__"},
 }
 
 

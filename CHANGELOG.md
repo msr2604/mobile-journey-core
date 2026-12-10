@@ -2,7 +2,15 @@
 
 ## 0.1.1 (unreleased)
 
-Fixes from a review. Nothing public was removed, so tools built on 0.1.0 keep working.
+- New: `journey_core.llm.backend_from()` and `make_llm()` pick between the Claude plan and
+  the Anthropic API the same way for every tool (`--backend`, else `JOURNEY_BACKEND`,
+  else the plan).
+- Journey names written in other scripts (Hindi, Japanese, Arabic...) are no longer all
+  taken for one journey.
+- Removed, because nothing used them: `PlatformProfile.has_back_button` and the
+  `journey-core` command.
+
+Fixes from a review. Tools built on 0.1.0 keep working.
 
 From a third review:
 

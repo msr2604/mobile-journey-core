@@ -88,8 +88,23 @@ print(reply.data["colour"])
 pip install mobile-journey-core
 ```
 
-Optional: `pip install "mobile-journey-core[api]"` to call the model through the Anthropic
-API instead of a Claude plan.
+### Two ways to call the model
+
+| Backend | What you need | Good for |
+|---|---|---|
+| `plan` (default) | The `claude` command, signed in with your Claude subscription | One person trying things out |
+| `api` | `pip install "mobile-journey-core[api]"` and your key in `ANTHROPIC_API_KEY` | Teams, CI, anything a personal subscription does not cover |
+
+Every tool in the family picks the same way: its `--backend` flag, else the
+`JOURNEY_BACKEND` environment variable, else `plan`. In code:
+
+```python
+from journey_core.llm import backend_from, make_llm
+
+llm = make_llm(backend_from(), "claude-sonnet-4-5", "medium")
+```
+
+The key is never put on a command line and never written to a file by these tools.
 
 ## Contributing
 

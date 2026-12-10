@@ -37,9 +37,6 @@ Source = "https://github.com/msr2604/mobile-journey-core"
 Issues = "https://github.com/msr2604/mobile-journey-core/issues"
 Changelog = "https://github.com/msr2604/mobile-journey-core/blob/main/CHANGELOG.md"
 
-[project.scripts]
-journey-core = "journey_core.__main__:main"
-
 [tool.setuptools.packages.find]
 where = ["src"]
 

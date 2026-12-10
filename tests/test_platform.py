@@ -53,8 +53,6 @@ def test_the_profiles_say_their_names_and_labels() -> None:
 
 
 def test_android_has_a_back_button_and_ios_does_not() -> None:
-    assert ANDROID.has_back_button
-    assert not IOS.has_back_button
     assert "back" in IOS.back_action
     assert ANDROID.back_action
 
