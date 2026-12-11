@@ -2,7 +2,7 @@
 
 Layers, lowest first. A part may use the parts listed for it and nothing else:
 
-- base: `errors`, `screen`, `imaging`, `stopping`, `files` (they use nothing)
+- base: `errors`, `screen`, `imaging`, `stopping`, `files`, `heard` (they use nothing)
 - built on the base: `platform` (screen), `llm` (errors, imaging), `catalog` (errors)
 - the folder layout and the journey list: `workspace` (catalog), `book` (errors, files, workspace)
 - the record of one walk, step by step: `record` (files, imaging, screen, workspace)
@@ -22,6 +22,7 @@ ALLOWED: dict[str, set[str]] = {
     "imaging": set(),
     "stopping": set(),
     "files": set(),
+    "heard": set(),
     "platform": {"errors", "screen"},
     "llm": {"errors", "imaging"},
     "catalog": {"errors"},
