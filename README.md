@@ -2,6 +2,7 @@
 
 [![ci](https://github.com/msr2604/mobile-journey-core/actions/workflows/ci.yml/badge.svg)](https://github.com/msr2604/mobile-journey-core/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/msr2604/mobile-journey-core/blob/main/LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25076649.svg)](https://doi.org/10.5281/zenodo.25076649)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://github.com/msr2604/mobile-journey-core/blob/main/CONTRIBUTING.md)
 
 The shared pieces of the mobile-journeys tools: the journey list, the folder layout, a small
@@ -64,6 +65,6 @@ Using it? [Tell us with this short form](https://github.com/msr2604/mobile-journ
 
 ## 📜 Licence
 
-Apache-2.0 ([LICENSE](https://github.com/msr2604/mobile-journey-core/blob/main/LICENSE), [NOTICE](https://github.com/msr2604/mobile-journey-core/blob/main/NOTICE)). To cite it, use GitHub's **Cite this repository** button ([CITATION.cff](https://github.com/msr2604/mobile-journey-core/blob/main/CITATION.cff)).
+Apache-2.0 ([LICENSE](https://github.com/msr2604/mobile-journey-core/blob/main/LICENSE), [NOTICE](https://github.com/msr2604/mobile-journey-core/blob/main/NOTICE)). To cite it, use GitHub's **Cite this repository** button ([CITATION.cff](https://github.com/msr2604/mobile-journey-core/blob/main/CITATION.cff)) or the DOI [10.5281/zenodo.25076649](https://doi.org/10.5281/zenodo.25076649).
 Author: Mayuresh Raut ([ORCID 0009-0009-4209-4029](https://orcid.org/0009-0009-4209-4029)).
 App names are the trademarks of their owners; this project is not affiliated with them.
