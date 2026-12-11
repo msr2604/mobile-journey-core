@@ -1,6 +1,6 @@
 # Changelog
 
-## (unreleased)
+## 0.1.3 (2026-12-11)
 
 - **New: `journey_core.heard`.** What a real screen reader said on one screen: its stops
   (text and hint) and how the listen ended. Written by `journey-walker listen`, read by
