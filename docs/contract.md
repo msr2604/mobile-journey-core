@@ -51,6 +51,19 @@ It prints `[('search-for-an-article', 'proposed')]`. The folder now holds `book.
 
 The top level holds `schema`, `app`, `platform`, `phase`, `seq`, `counts` and `journeys`.
 
+## 🎧 What a screen reader said: `heard`
+
+`journey_core.heard` holds one listen to one screen, as `journey-walker listen` writes it:
+
+```json
+{"reader": "TalkBack 17.0.0", "platform": "android",
+ "stops": [{"text": "Search Wikipedia, Button", "hint": "Double-tap to activate"}],
+ "ended": "came back to the start"}
+```
+
+`ended` is one of `came back to the start` (the whole screen), `no new stop`, `stop limit`
+or `nothing heard`. `heard_from_dict` refuses anything else.
+
 ## 🔒 Promises
 
 - `book.json` is written whole, then renamed into place. A reader never sees half a file.

@@ -1,5 +1,11 @@
 # Changelog
 
+## (unreleased)
+
+- **New: `journey_core.heard`.** What a real screen reader said on one screen: its stops
+  (text and hint) and how the listen ended. Written by `journey-walker listen`, read by
+  the accessibility lens.
+
 ## 0.1.2 (2026-12-10)
 
 - **Journey names in any script.** 0.1.1 kept the letters of other scripts but dropped the

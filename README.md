@@ -53,7 +53,7 @@ print(reply.data["colour"], reply.cost_usd)
 
 ## 📚 More
 
-- [contract.md](https://github.com/msr2604/mobile-journey-core/blob/main/docs/contract.md): the folder layout and file fields
+- [contract.md](https://github.com/msr2604/mobile-journey-core/blob/main/docs/contract.md): the folder layout and file fields (and `heard`, what a real screen reader said)
 - [model-backends.md](https://github.com/msr2604/mobile-journey-core/blob/main/docs/model-backends.md): the two ways to call the model
 - [what-leaves-your-machine.md](https://github.com/msr2604/mobile-journey-core/blob/main/docs/what-leaves-your-machine.md) and [responsible-use.md](https://github.com/msr2604/mobile-journey-core/blob/main/docs/responsible-use.md)
 - Parts: [book](https://github.com/msr2604/mobile-journey-core/blob/main/src/journey_core/book/README.md), [llm](https://github.com/msr2604/mobile-journey-core/blob/main/src/journey_core/llm/README.md), [platform](https://github.com/msr2604/mobile-journey-core/blob/main/src/journey_core/platform/README.md); the rules between them in [CONTRIBUTING.md](https://github.com/msr2604/mobile-journey-core/blob/main/CONTRIBUTING.md)
