@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.2 (unreleased)
+## 0.1.2 (2026-12-10)
 
 - **Journey names in any script.** 0.1.1 kept the letters of other scripts but dropped the
   marks that belong to them, so two Hindi or Thai names that differ by a vowel sign were
