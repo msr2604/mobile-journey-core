@@ -1,73 +1,59 @@
 # platform
 
-What differs from one phone platform to the next, as plain data, so the rest of journey
-reasons about screens in general and never spells out one platform's names.
+What differs from one phone platform to the next, as plain data.
 
 | Item | What |
 |---|---|
-| **Takes in** | the name of a platform ("android", "ios"), and a screen's elements to ask about |
-| **Gives back** | a `PlatformProfile`: how the app's own ids are written and read, the system's own packages, a dialog's ids, which classes scroll and what kind of control each class is, the touch target, a typical phone's width (to size a screen saved without its density), whether there is a system back button and how to tell the agent about it |
+| **Takes in** | a platform name (`android`, `ios`); a screen's elements; a `uiautomator dump` XML file |
+| **Gives back** | a `PlatformProfile` (ids, system packages, control kinds, touch target, typical width); a flat list of `Element`s |
 | **Uses a model** | no |
-| **Depends on** | `screen.py` only |
+| **Depends on** | `screen.py`, `errors.py` |
 
 ## Use it alone
 
 ```python
-from journey_core.platform import ANDROID, profile_for
+from journey_core.platform import profile_for
 
-android = profile_for("android")                  # the same as ANDROID
-android.short_id("org.wikipedia:id/search")       # "search"
-android.id_words("org.wikipedia:id/btnPublish")   # "btn Publish"
-android.is_shared_id("android:id/button1")        # True: every dialog's yes-button
-android.frame_of(screen.elements)                 # the app's own frame of a screen
-android.units_per_pixel((1080, 2400), 160 / 420)  # (0.38, False): what the phone reported
-android.units_per_pixel((1080, 2400))             # (0.38, True): a guess, 412 dp across
+android = profile_for("android")
+print(android.short_id("org.wikipedia:id/search"))
+print(android.id_words("org.wikipedia:id/btnPublish"))
+print(android.is_shared_id("android:id/button1"))   # every dialog's yes-button
+print(android.units_per_pixel((1080, 2400)))         # no density saved: a guess
 ```
 
-## Sizes
+Real output:
 
-Sizes are measured in points (dp on Android). The phone says how many one pixel is, and a
-walk saves that with each screen. A screen saved without it (a walk from before it was
-kept) is measured as a typical phone of its platform, its shorter side taken to be:
-
-| Platform | Touch target | Typical width (the guess) |
-|---|---|---|
-| Android | 48 dp | 412 dp: 1080 px at 420 dpi is 411.4 dp; 411 would make a 48 dp button 47.95 |
-| iOS | 44 points | 390 points: a 6.1-inch iPhone |
-
-A finding measured by the guess says so. The guess is right to within a few points on
-phones and too large on tablets.
-
-## Who reads it
-
-```mermaid
-flowchart LR
-    T["a tool<br/>picks the profile<br/>from the app's platform"] --> G["walker: the guard"]
-    T --> X["walker: replay, prompts<br/>(through the guard)"]
-    T --> M["a11y-lens: the checks"]
-    G & X & M -.-> PR["journey_core.platform"]
+```text
+search
+btn Publish
+True
+(0.3814814814814815, True)
 ```
 
-Each tool picks the profile once, with `profile_for(app.platform)`, and hands it down: the
-walker to its guard, which its explorer reads it from, and to its replayer; the
-accessibility lens to each check. Code that is handed none uses `ANDROID`, the one platform
-walked today. An unknown name raises `UnknownPlatformError`, a `ConfigError`.
+## Reading a screen dump
 
-## Toolkits
+`uiautomator.parse(xml)` turns the file `adb shell uiautomator dump` writes into
+elements. A tappable row takes the text of its children. Real output for a search bar
+(a tappable `LinearLayout` holding a `TextView`):
 
-A UI toolkit has habits of its own on top of its platform's. Each is a `Toolkit`, kept with
-the platform it runs on, and a profile lists the toolkits its apps are built with:
+```text
+0 FrameLayout False ''
+1 LinearLayout True 'Search Wikipedia'
+2 TextView False 'Search Wikipedia'
+```
 
-| Platform | Toolkits | A habit that changes how a screen reads |
-|---|---|---|
-| Android | `VIEWS` (XML Views), `COMPOSE` (Jetpack Compose) | Compose wraps a card in an outer box of the same size that says it can be pressed (`same_size_wrapper`) |
-| iOS | `UIKIT`, `SWIFTUI` | none known yet |
+Columns: index, kind, clickable, label. `screen_from_dump(xml, png)` gives an `Observation`.
 
-A screen does not say which toolkit drew it, and one app often mixes two, so a rule of any
-of a platform's toolkits holds on every screen of that platform.
+## Sizes and toolkits
+
+| Platform | Touch target | Typical width (a guess when no density was saved) | Toolkits |
+|---|---|---|---|
+| Android | 48 dp | 412 dp | `VIEWS`, `COMPOSE` |
+| iOS | 44 points | 390 points | `UIKIT`, `SWIFTUI` |
+
+Only Android is walked today. An iOS adapter is not built yet.
 
 ## Inside
 
-`profile.py` the `PlatformProfile` and `Toolkit` types and what generic code asks of
-them · `android.py` Android's profile and toolkits · `ios.py` iOS's profile and toolkits.
-Nothing walks an iOS app yet; its profile is what an iOS adapter will be read with.
+`profile.py` the types · `android.py`, `ios.py` the two profiles ·
+`uiautomator.py` the screen dump reader
