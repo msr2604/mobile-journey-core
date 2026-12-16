@@ -19,6 +19,7 @@ judge a screen it did not capture itself.
 
 import re
 import xml.etree.ElementTree as ET
+from collections import Counter
 
 from journey_core.platform.android import ANDROID
 from journey_core.screen import Element, Observation
@@ -80,6 +81,37 @@ def parse(xml: str) -> list[Element]:
     walk(root, None, False, False)
     _name_by_area(out, owned)
     return out
+
+
+def mark_hidden(elements: list[Element], heard_xml: str) -> int:
+    """Mark the elements the app keeps from screen readers; gives back how many.
+
+    A full dump lists every view, also those with importantForAccessibility="no" (a closed
+    side menu, the page behind a panel). `heard_xml` is a second dump of the same screen,
+    compressed: Android leaves those views out of it, as it does for TalkBack. What has
+    words or can be used and is missing there is `hidden`.
+
+    The elements stay in the list: a tap can still land on one, so the walker's guard must
+    see it. When the two dumps have nothing in common the second says nothing about this
+    screen (it moved on between the two), and nothing is marked."""
+    left = Counter(_same(e) for e in parse(heard_xml))
+    missing = []
+    for e in elements:
+        if left[_same(e)] > 0:
+            left[_same(e)] -= 1
+        else:
+            missing.append(e)
+    if len(missing) == len(elements):
+        return 0
+    marked = [e for e in missing if e.text.strip() or e.desc.strip() or e.clickable
+              or e.long_clickable or e.editable or e.checkable or e.focusable]
+    for e in marked:
+        e.hidden = True
+    return len(marked)
+
+
+def _same(e: Element) -> tuple[object, ...]:
+    return e.cls, e.resource_id, e.bounds, e.text, e.desc
 
 
 def _reads_itself(el: Element) -> bool:

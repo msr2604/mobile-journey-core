@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **`Element.hidden`: what an app keeps from screen readers.** A closed side menu or the
+  page behind a panel is in Android's full screen dump, though TalkBack never stops there.
+  `uiautomator.mark_hidden` finds those elements with a second, compressed dump.
+- **A platform says what its screens cannot tell.** `PlatformProfile.tells_focus` is False
+  on iOS, where keyboard focus is a guess from the kind of control. `drawn_text` gives the
+  words an element draws: on iOS a text's words are its label.
+
 ## 0.1.3 (2026-12-11)
 
 - **New: `journey_core.heard`.** What a real screen reader said on one screen: its stops

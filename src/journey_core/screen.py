@@ -47,6 +47,10 @@ class Element:
     child_text: list[str] = field(default_factory=list)
     owner: int = -1                             # the control that reads this element's text
     #                                             out as part of its own name; -1 for none
+    hidden: bool = False                        # the app keeps it from screen readers (a
+    #                                             closed side menu): it is on no reader's way.
+    #                                             False also when the device did not say
+
     @property
     def label(self) -> str:
         own = (self.desc or self.text).strip()

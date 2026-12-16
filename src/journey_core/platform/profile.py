@@ -80,6 +80,14 @@ class PlatformProfile:
     #                                              its text is a value or a description, never
     #                                              letters on the screen
 
+    tells_focus: bool = True                     # a screen's elements say which of them can
+    #                                              take keyboard focus. False: `focusable`
+    #                                              is a guess from the kind of control, and
+    #                                              no verdict may rest on it
+    label_is_text: tuple[str, ...] = ()          # kinds whose label is the words drawn on the
+    #                                              screen (a StaticText on iOS gives its
+    #                                              words as its label, not as its text)
+
     # ---- what generic code asks ------------------------------------------------------
     def is_own_id(self, resource_id: str) -> bool:
         """An id the app itself gave a control (not one a web page inside it has)."""
@@ -108,6 +116,11 @@ class PlatformProfile:
         """A scrolling container (a list, a pager, a scroll view), even one whose content
         fits and that cannot scroll right now."""
         return e.scrollable or e.kind.endswith(self.scrollers)
+
+    def drawn_text(self, e: Element) -> str:
+        """The words this element draws on the screen ("" when it draws none, or when only
+        its spoken name is known)."""
+        return e.text or (e.desc if e.kind in self.label_is_text else "")
 
     def is_map(self, e: Element) -> bool:
         """A view that draws a map, whose pins are where they are because of what they
