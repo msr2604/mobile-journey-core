@@ -88,6 +88,9 @@ class PlatformProfile:
     #                                              screen (a StaticText on iOS gives its
     #                                              words as its label, not as its text)
 
+    system_parts: frozenset[str] = frozenset()   # names of controls the system draws inside
+    #                                              the app: their look is not the app's doing
+
     # ---- what generic code asks ------------------------------------------------------
     def is_own_id(self, resource_id: str) -> bool:
         """An id the app itself gave a control (not one a web page inside it has)."""

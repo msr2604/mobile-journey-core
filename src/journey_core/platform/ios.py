@@ -44,5 +44,6 @@ IOS = PlatformProfile(
     typical_width=390,                           # points: a 6.1-inch iPhone
     toolkits=(UIKIT, SWIFTUI),
     tells_focus=False,                           # XCUITest has no such flag
+    system_parts=frozenset({"Sheet Grabber", "dismiss popup", "PopoverDismissRegion"}),
     label_is_text=("StaticText",),
 )
