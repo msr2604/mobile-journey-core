@@ -49,6 +49,8 @@ def test_hidden_is_saved_and_an_older_save_reads_as_not_hidden() -> None:
 def test_a_platform_says_what_its_screens_cannot_tell() -> None:
     assert ANDROID.tells_focus
     assert not IOS.tells_focus
+    assert ANDROID.reads_in_list_order
+    assert not IOS.reads_in_list_order
     words = Element(0, "StaticText", desc="Moon")
     assert (IOS.drawn_text(words), ANDROID.drawn_text(words)) == ("Moon", "")
     assert IOS.drawn_text(Element(0, "Button", desc="Back")) == ""

@@ -8,7 +8,8 @@
 - **A platform says what its screens cannot tell.** `PlatformProfile.tells_focus` is False
   on iOS, where keyboard focus is a guess from the kind of control. `drawn_text` gives the
   words an element draws: on iOS a text's words are its label.
-  `system_parts` names the controls iOS itself draws inside an app.
+  `system_parts` names the controls iOS itself draws inside an app, and
+  `reads_in_list_order` is False there: VoiceOver goes by where things are.
 
 ## 0.1.3 (2026-12-11)
 

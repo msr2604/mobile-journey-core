@@ -88,6 +88,9 @@ class PlatformProfile:
     #                                              screen (a StaticText on iOS gives its
     #                                              words as its label, not as its text)
 
+    reads_in_list_order: bool = True             # its screen reader goes through a screen in
+    #                                              the order the elements are listed. False:
+    #                                              by where they are (VoiceOver)
     system_parts: frozenset[str] = frozenset()   # names of controls the system draws inside
     #                                              the app: their look is not the app's doing
 
