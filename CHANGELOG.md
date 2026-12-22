@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.4 (2026-12-22)
 
 - **`Element.hidden`: what an app keeps from screen readers.** A closed side menu or the
   page behind a panel is in Android's full screen dump, though TalkBack never stops there.
