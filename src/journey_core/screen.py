@@ -223,7 +223,9 @@ def texts_of(elements: tuple[Element, ...] | list[Element], spoken: bool = True)
     the screen shows, and they are kept. iOS is such a toolkit too, and there a plain
     picture is named after its file ("ladybug.fill"): that is not on the screen."""
     skip_pictures = False
-    if not spoken and sum(1 for e in elements if e.text.strip()) < FEW_TEXTS:
+    # what stands in a field is no sign of it: iOS gives that, and nothing else, as text
+    if not spoken and len({e.text for e in elements
+                           if e.text.strip() and not e.editable}) < FEW_TEXTS:
         spoken = skip_pictures = True
     seen: dict[str, None] = {}
     for e in elements:

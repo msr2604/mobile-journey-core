@@ -299,6 +299,14 @@ def test_a_screen_that_shows_its_words_as_descriptions_keeps_them() -> None:
     assert texts_of(flutter, spoken=False) == ["Home", "Title", "Settings"]
 
 
+def test_a_search_box_does_not_hide_the_words_around_it() -> None:
+    """iOS gives only what is typed in a field (or its hint) as text. One search box listed
+    three times made a whole page look like it had text enough, and its words were lost."""
+    page = [el(i, "Search episodes", cls="SearchField", editable=True) for i in range(3)]
+    page += [el(3, "", desc="Episode 257", cls="StaticText"), el(4, "", desc="Follow")]
+    assert texts_of(page, spoken=False) == ["Search episodes", "Episode 257", "Follow"]
+
+
 def test_a_pictures_name_is_not_a_word_on_the_screen() -> None:
     """iOS gives every word as a label, and names a plain picture after its file. That name
     is not drawn, and VoiceOver passes the picture by. A picture that can be pressed is a

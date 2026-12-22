@@ -12,6 +12,8 @@
   `reads_in_list_order` is False there: VoiceOver goes by where things are.
 - **`texts_of(spoken=False)`: a plain picture's file name is not a word on the screen.** On
   iOS "ladybug.fill" or "profile-retry" was handed on as the app's own wording.
+  And a page with a search box is read whole: the box alone made iOS look like a platform
+  that gives its words as text, and every other word on the page was left out.
 
 ## 0.1.3 (2026-12-11)
 
