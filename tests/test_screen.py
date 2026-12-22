@@ -299,6 +299,20 @@ def test_a_screen_that_shows_its_words_as_descriptions_keeps_them() -> None:
     assert texts_of(flutter, spoken=False) == ["Home", "Title", "Settings"]
 
 
+def test_a_pictures_name_is_not_a_word_on_the_screen() -> None:
+    """iOS gives every word as a label, and names a plain picture after its file. That name
+    is not drawn, and VoiceOver passes the picture by. A picture that can be pressed is a
+    stop, and a picture with a caption in its name (Flutter merges the two) shows it."""
+    ios = [el(0, "", desc="Profile", cls="StaticText", clickable=False),
+           el(1, "", desc="profile-retry", cls="Image", clickable=False),
+           el(2, "", desc="ladybug.fill", cls="Image", clickable=False),
+           el(3, "", desc="discover_add", cls="Image", clickable=True),
+           el(4, "", desc="Red shoes, 20 dollars", cls="android.widget.ImageView",
+              clickable=False)]
+    assert texts_of(ios, spoken=False) == ["Profile", "discover_add", "Red shoes, 20 dollars"]
+    assert "profile-retry" in texts_of(ios)          # asked for everything read out
+
+
 def test_long_texts_are_cut_and_many_texts_are_capped() -> None:
     assert texts_of([el(0, "a" * 500)]) == ["a" * MAX_TEXT_CHARS]
     many = [el(i, f"t{i}") for i in range(MAX_TEXTS + 20)]

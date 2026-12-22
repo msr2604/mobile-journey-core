@@ -10,6 +10,8 @@
   words an element draws: on iOS a text's words are its label.
   `system_parts` names the controls iOS itself draws inside an app, and
   `reads_in_list_order` is False there: VoiceOver goes by where things are.
+- **`texts_of(spoken=False)`: a plain picture's file name is not a word on the screen.** On
+  iOS "ladybug.fill" or "profile-retry" was handed on as the app's own wording.
 
 ## 0.1.3 (2026-12-11)
 

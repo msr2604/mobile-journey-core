@@ -208,6 +208,7 @@ def same_frame(a: list[Element] | tuple[Element, ...],
 
 MAX_TEXTS = 150
 MAX_TEXT_CHARS = 200
+PICTURES = ("Image", "Icon", "ImageView")
 FEW_TEXTS = 2                # a screen with fewer texts than this says its words another way
 
 
@@ -219,16 +220,26 @@ def texts_of(elements: tuple[Element, ...] | list[Element], spoken: bool = True)
     a screen reader and is not on the screen ("Open navigation drawer" on a menu icon).
     One kind of screen is the exception: a toolkit that gives its shown words as
     descriptions and next to no text at all (Flutter). There the descriptions are what
-    the screen shows, and they are kept."""
+    the screen shows, and they are kept. iOS is such a toolkit too, and there a plain
+    picture is named after its file ("ladybug.fill"): that is not on the screen."""
+    skip_pictures = False
     if not spoken and sum(1 for e in elements if e.text.strip()) < FEW_TEXTS:
-        spoken = True
+        spoken = skip_pictures = True
     seen: dict[str, None] = {}
     for e in elements:
+        if skip_pictures and _only_a_picture(e):
+            continue
         for raw in (e.text, e.desc) if spoken else (e.text,):
             words = " ".join(raw.split())[:MAX_TEXT_CHARS]
             if words:
                 seen.setdefault(words)
     return list(seen)[:MAX_TEXTS]
+
+
+def _only_a_picture(e: Element) -> bool:
+    """A picture that cannot be pressed, with one unbroken word for a name: no caption."""
+    return (e.kind in PICTURES and not (e.clickable or e.long_clickable)
+            and not e.text.strip() and len(e.desc.split()) == 1)
 
 
 def structure(elements: list[Element] | tuple[Element, ...]) -> str:
