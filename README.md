@@ -8,7 +8,9 @@
 The shared pieces of the mobile-journeys tools: the journey list, the folder layout, a small
 model interface, and what a phone screen is. Standard library only.
 
-![The family: mobile-journeys uses the journey finder, the screen graph, the journey walker and the accessibility lens; the finder, the walker and the lens all stand on mobile-journey-core](https://raw.githubusercontent.com/msr2604/mobile-journey-core/main/docs/images/family.svg)
+![The family: mobile-journeys uses the journey finder, the journey walker, the accessibility lens, the screen graph and the app depot; the finder, the walker and the lens stand on mobile-journey-core, and the other two stand alone](https://raw.githubusercontent.com/msr2604/mobile-journey-core/main/docs/images/family.svg)
+
+Which one do you need? See [the map](https://github.com/msr2604/mobile-journeys/blob/main/docs/ARCHITECTURE.md#-the-packages).
 
 ## 🚀 Start
 

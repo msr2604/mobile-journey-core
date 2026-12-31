@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The family picture shows mobile-app-depot too, and the README links to a map that says
+  which package to use when.
+
 ## 0.1.4 (2026-12-22)
 
 - **`Element.hidden`: what an app keeps from screen readers.** A closed side menu or the
